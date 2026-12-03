@@ -10,6 +10,7 @@ import xml.etree.ElementTree as ET
 from typing import Any, Mapping, Sequence
 
 from google import genai
+from google.genai import types
 
 LOG = logging.getLogger("news_ai_editor")
 ALLOWED_STATUSES = {"publish", "hold", "reject"}
@@ -22,6 +23,11 @@ API_KEY_RE = re.compile(r"(?i)(AIza[0-9A-Za-z_-]{20,}|(?:api[_ -]?key|key)\s*[:=
 MAX_SOURCE_TEXT = 800
 MAX_SOURCE_ARTICLES = 5
 MAX_BATCH_SOURCE_CHARS = 5000
+JSON_ONLY = "CRITICAL: Output ONLY a valid raw JSON object/array. Do NOT include any markdown greetings, explanations, or text outside the JSON structure."
+
+
+class GeminiJSONError(ValueError):
+    """The model response did not contain a complete, valid JSON object/array."""
 
 
 def clean_text(value: Any, limit: int | None = None) -> str:
@@ -120,7 +126,7 @@ def _extract_json_value(text: str) -> Any:
     cleaned = FENCE_RE.sub("", text or "").strip()
     start = next((index for index, char in enumerate(cleaned) if char in "{["), None)
     if start is None:
-        raise ValueError("Gemini response contains no JSON object or array")
+        raise GeminiJSONError("Gemini response contains no JSON object or array")
     opening = cleaned[start]
     closing = "}" if opening == "{" else "]"
     depth = 0
@@ -147,20 +153,27 @@ def _extract_json_value(text: str) -> Any:
                 try:
                     return json.loads(candidate)
                 except json.JSONDecodeError as exc:
-                    raise ValueError(f"Extracted Gemini JSON is invalid: {exc}") from exc
-    raise ValueError("Gemini response has an unterminated JSON object or array")
+                    raise GeminiJSONError(f"Extracted Gemini JSON is invalid: {exc}") from exc
+    raise GeminiJSONError("Gemini response has an unterminated JSON object or array")
 
 
 def _json_from_response(response: Any) -> dict[str, Any]:
-    parsed = _extract_json_value(getattr(response, "text", "") or "")
-    if isinstance(parsed, dict):
-        return parsed
-    if isinstance(parsed, list):
-        # Keep the existing editor contract while accepting a bare JSON array.
-        if all(isinstance(item, dict) and "action" in item for item in parsed):
-            return {"decisions": parsed}
-        return {"stories": parsed}
-    raise ValueError("Gemini response JSON root must be an object or array")
+    text = getattr(response, "text", "") or ""
+    try:
+        parsed = _extract_json_value(text)
+        if isinstance(parsed, dict):
+            return parsed
+        if isinstance(parsed, list):
+            if all(isinstance(item, dict) and "action" in item for item in parsed):
+                return {"decisions": parsed}
+            return {"stories": parsed}
+        raise GeminiJSONError("Gemini response JSON root must be an object or array")
+    except GeminiJSONError:
+        # Diagnostic is intentionally bounded; callers catch GeminiJSONError and
+        # skip this batch so a malformed/truncated response cannot abort the run.
+        excerpt = clean_text(text, 200)
+        print(f"Gemini JSON parse failed; response excerpt (first 200 chars): {excerpt}")
+        raise
 
 
 def _model_name(model: Any) -> str:
@@ -253,8 +266,11 @@ class AIEditor:
         return "resourceexhausted" in name or "toomanyrequests" in name or str(getattr(exc, "code", "")) == "429" or "429" in str(exc)
 
     def _generate(self, model: str, prompt: str) -> dict[str, Any]:
-        # Deliberately use the model's default text mode; no response_mime_type/schema.
-        response = self.client.models.generate_content(model=model, contents=prompt)
+        response = self.client.models.generate_content(
+            model=model,
+            contents=prompt,
+            config=types.GenerateContentConfig(max_output_tokens=8192, temperature=0.2),
+        )
         return _json_from_response(response)
 
     def _pace(self) -> None:
@@ -265,8 +281,9 @@ class AIEditor:
                 time.sleep(remaining)
 
     def _call(self, prompt: str) -> dict[str, Any]:
-        # Append this requirement last for generation, audit, and follow-up triage calls.
-        prompt = clean_text(prompt) + "\n\n只輸出合法 JSON 字串（根節點為 JSON 物件或陣列），不要 Markdown 程式碼框，也不要包含其他解釋文字。"
+        # Keep the strict JSON requirement at both boundaries for generation,
+        # audit, and follow-up triage requests.
+        prompt = JSON_ONLY + "\n\n" + clean_text(prompt) + "\n\n" + JSON_ONLY
         attempts, refreshed_model = 0, False
         while True:
             self._pace()
@@ -275,6 +292,8 @@ class AIEditor:
                 result = self._generate(self.model, prompt)
                 self.quota.record_ai_call()
                 return result
+            except GeminiJSONError:
+                raise
             except Exception as exc:
                 LOG.error("Gemini request failed model=%s details=%s", self.model, _safe_error(exc))
                 if self._is_not_found(exc) and not refreshed_model:
@@ -311,11 +330,15 @@ class AIEditor:
             "{\"stories\":[{\"status\":\"publish|hold|reject\",\"event_id\":\"原事件 id\","
             "\"category\":\"分類\",\"headline\":\"標題\",\"timeline\":[],\"summary\":\"摘要\","
             "\"verified_facts\":[],\"claims_a\":[],\"claims_b\":[],\"one_sided_warning\":false,"
-            "\"unknowns\":[],\"source_ids\":[\"輸入來源 id\"],\"corrections\":[],\"icons\":[],\"charts\":[]}]}."
+            "\"unknowns\":[],\"source_ids\":[\"輸入來源 id\"],\"corrections\":[],\"icons\":[],\"charts\":[]}]} ."
         )
         generation_prompt = self.system_prompt + "\n\n" + instruction + "\n" + payload
         LOG.info("Gemini generation prompt source_payload_chars=%d events=%d", len(payload), len(selected))
-        generation = self._call(generation_prompt)
+        try:
+            generation = self._call(generation_prompt)
+        except GeminiJSONError as exc:
+            LOG.warning("Skipping news batch after invalid/truncated Gemini JSON: %s", exc)
+            return []
         stories = generation.get("stories")
         if not isinstance(stories, list): return [{"status": "hold", "reason": "invalid_generation_schema"}]
         audit_prompt = (
@@ -324,7 +347,11 @@ class AIEditor:
             "SOURCE XML:\n" + payload + "\nCANDIDATES JSON:\n" + json.dumps(stories, ensure_ascii=True)
         )
         LOG.info("Gemini audit prompt source_payload_chars=%d candidate_chars=%d", len(payload), len(json.dumps(stories, ensure_ascii=True)))
-        audit = self._call(audit_prompt)
+        try:
+            audit = self._call(audit_prompt)
+        except GeminiJSONError as exc:
+            LOG.warning("Skipping news batch after invalid/truncated Gemini audit JSON: %s", exc)
+            return []
         audited = audit.get("stories")
         if not isinstance(audited, list): return [{"status": "hold", "reason": "invalid_audit_schema"}]
         output = []
