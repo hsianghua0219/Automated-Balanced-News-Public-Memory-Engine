@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "version": 1,
+  "description": "Pure hostname allowlist for source links and evidence submissions. Keep this file independent from politicians.json. Exact hostnames only; subdomains are not implicitly trusted.",
+  "domains": [
+    "165.npa.gov.tw",
+    "apnews.com",
+    "cna.com.tw",
+    "judicial.gov.tw",
+    "law.moj.gov.tw",
+    "ltn.com.tw",
+    "moj.gov.tw",
+    "mohw.gov.tw",
+    "npa.gov.tw",
+    "pts.org.tw",
+    "reuters.com",
+    "udn.com",
+    "unocha.org",
+    "gov.tw"
+  ],
+  "validation_policy": {
+    "scheme": "https",
+    "exact_hostname_match": true,
+    "allow_subdomains": false,
+    "reject_ip_literal_hosts": true,
+    "reject_userinfo_in_url": true,
+    "revalidate_after_redirect": true,
+    "reject_non_http_schemes": true,
+    "normalize_idn_before_comparison": true
+  }
+}

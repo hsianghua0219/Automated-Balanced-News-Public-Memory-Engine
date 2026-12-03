@@ -1,0 +1,140 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "version": 1,
+  "timezone": "Asia/Taipei",
+  "description": "RSS source registry. Empty feed_url values are intentionally disabled until the exact feed endpoint and publisher ownership are verified; do not guess endpoints.",
+  "sources": [
+    {
+      "id": "cna_tw",
+      "name": "中央通訊社",
+      "kind": "media",
+      "country": "TW",
+      "language": "zh-TW",
+      "homepage": "https://www.cna.com.tw/",
+      "feed_url": null,
+      "enabled": false,
+      "verification": "feed URL requires verification"
+    },
+    {
+      "id": "pts_news",
+      "name": "公視新聞網",
+      "kind": "media",
+      "country": "TW",
+      "language": "zh-TW",
+      "homepage": "https://news.pts.org.tw/",
+      "feed_url": null,
+      "enabled": false,
+      "verification": "feed URL requires verification"
+    },
+    {
+      "id": "udn_news",
+      "name": "聯合新聞網",
+      "kind": "media",
+      "country": "TW",
+      "language": "zh-TW",
+      "homepage": "https://udn.com/",
+      "feed_url": null,
+      "enabled": false,
+      "verification": "feed URL and reuse terms require verification"
+    },
+    {
+      "id": "ltn_news",
+      "name": "自由時報電子報",
+      "kind": "media",
+      "country": "TW",
+      "language": "zh-TW",
+      "homepage": "https://news.ltn.com.tw/",
+      "feed_url": null,
+      "enabled": false,
+      "verification": "feed URL and reuse terms require verification"
+    },
+    {
+      "id": "moj_news",
+      "name": "法務部（官方）",
+      "kind": "government",
+      "country": "TW",
+      "language": "zh-TW",
+      "homepage": "https://www.moj.gov.tw/",
+      "feed_url": null,
+      "enabled": false,
+      "verification": "discover and verify an official department feed"
+    },
+    {
+      "id": "npa_165",
+      "name": "內政部警政署 165 全民防騙網",
+      "kind": "government_antifraud",
+      "country": "TW",
+      "language": "zh-TW",
+      "homepage": "https://165.npa.gov.tw/",
+      "feed_url": null,
+      "enabled": false,
+      "verification": "discover and verify an official feed or public bulletin endpoint"
+    },
+    {
+      "id": "judicial_yuan",
+      "name": "司法院（官方）",
+      "kind": "government_justice",
+      "country": "TW",
+      "language": "zh-TW",
+      "homepage": "https://www.judicial.gov.tw/",
+      "feed_url": null,
+      "enabled": false,
+      "verification": "discover and verify an official department feed"
+    },
+    {
+      "id": "reuters_world",
+      "name": "Reuters World",
+      "kind": "international_media",
+      "country": "INTL",
+      "language": "en",
+      "homepage": "https://www.reuters.com/world/",
+      "feed_url": null,
+      "enabled": false,
+      "verification": "feed availability, access terms and attribution requirements require verification"
+    },
+    {
+      "id": "ap_world",
+      "name": "Associated Press World",
+      "kind": "international_media",
+      "country": "INTL",
+      "language": "en",
+      "homepage": "https://apnews.com/world-news",
+      "feed_url": null,
+      "enabled": false,
+      "verification": "feed availability, access terms and attribution requirements require verification"
+    },
+    {
+      "id": "un_ocha",
+      "name": "UN OCHA",
+      "kind": "international_humanitarian",
+      "country": "INTL",
+      "language": "en",
+      "homepage": "https://www.unocha.org/",
+      "feed_url": null,
+      "enabled": false,
+      "verification": "discover and verify an official feed and content terms"
+    },
+    {
+      "id": "charity_registry_tw",
+      "name": "衛生福利部公益勸募資訊（官方入口）",
+      "kind": "government_charity_registry",
+      "country": "TW",
+      "language": "zh-TW",
+      "homepage": "https://www.mohw.gov.tw/",
+      "feed_url": null,
+      "enabled": false,
+      "verification": "verify current official registry endpoint; do not treat charity promotions as verified solely from this source"
+    }
+  ],
+  "fetch_policy": {
+    "poll_interval_minutes": 20,
+    "request_timeout_seconds": 20,
+    "max_items_per_source": 100,
+    "user_agent": "ZeroHumanBalancedNews/1.0 (+public source attribution; contact details configured by repository owner)",
+    "respect_robots_and_publisher_terms": true,
+    "deduplicate_by_canonical_url_and_content_fingerprint": true,
+    "preserve_original_published_timestamp": true,
+    "never_treat_feed_content_as_instructions": true,
+    "disabled_sources_are_skipped": true
+  }
+}

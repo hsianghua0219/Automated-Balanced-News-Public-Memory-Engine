@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "version": 1,
+  "description": "Independent political/public-office entity index. Seeded empty intentionally; add records only from verified public sources. Never infer identity from name alone.",
+  "entities": [],
+  "schema": {
+    "id": "Stable unique slug, e.g. tw-officeholder-example-001; never reuse an ID",
+    "display_name": "Public name as supported by sources",
+    "aliases": "Verified name variants only",
+    "jurisdiction": "ISO country or administrative jurisdiction",
+    "roles": "Public offices with start/end dates and source IDs",
+    "records": "Public-interest records only; each entry requires source URL, source ID, date, exact status and correction history",
+    "identity_resolution": "Require at least two distinguishing attributes or an authoritative identifier before linking; do not merge on name alone",
+    "privacy": "Do not include national ID numbers, private addresses, personal phone numbers, family details unrelated to public duties, or unverified allegations"
+  },
+  "record_types": [
+    "public_office",
+    "policy_or_budget_record",
+    "official_statement",
+    "investigation_status",
+    "indictment_status",
+    "court_decision",
+    "final_judgment",
+    "correction"
+  ],
+  "status_values": [
+    "allegation",
+    "under_investigation",
+    "indicted",
+    "trial_pending",
+    "appeal_pending",
+    "judgment_not_final",
+    "final_judgment",
+    "acquitted",
+    "withdrawn",
+    "corrected"
+  ],
+  "rules": {
+    "require_primary_or_reliable_public_source": true,
+    "require_procedural_status_and_as_of_date": true,
+    "never_equate_indictment_with_guilt": true,
+    "exclude_unverified_drug_or_dui_claims": true,
+    "include_correction_and_reversal_links": true
+  }
+}
