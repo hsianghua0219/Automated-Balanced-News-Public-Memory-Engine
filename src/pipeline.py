@@ -6,6 +6,7 @@ import argparse
 import json
 import logging
 import os
+from collections import Counter
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Iterable, Mapping
@@ -63,6 +64,7 @@ def fetch_items(sources: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
                                "source_kind": str(source.get("kind") or "media"),
                                "source_homepage": str(source.get("homepage") or "")})
             items.append(normalized)
+    LOG.info("RSS total: enabled_sources=%d fetched_items_with_url=%d", len(list(sources)) if not isinstance(sources, list) else len(sources), len(items))
     return items
 
 
@@ -73,7 +75,6 @@ def delta_window(history: Mapping[str, Any], now: datetime) -> tuple[datetime, f
         return now.astimezone(timezone.utc) - timedelta(hours=2), 2.0
     elapsed = max(0.0, (now.astimezone(timezone.utc) - last).total_seconds() / 3600)
     hours = min(6.0, elapsed)
-    # Tiny overlap protects timestamp precision; URL hashes remove repeats.
     return now.astimezone(timezone.utc) - timedelta(hours=hours, minutes=2), hours
 
 
@@ -132,6 +133,27 @@ def merge_output(bundles: list[dict[str, Any]], stories: list[dict[str, Any]]) -
     return output
 
 
+def published_source_items(published: Iterable[Mapping[str, Any]], fetched: Iterable[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
+    """Only mark RSS URLs as seen when a published story actually cites them.
+
+    Previously every fetched URL was added to the 14-day dedupe index, including
+    items filtered out before AI and batches where AI returned only hold/reject.
+    That permanently suppressed those stories on later runs and could leave the
+    live feed empty. Keep non-published source URLs eligible for the next window.
+    """
+    cited_hashes: set[str] = set()
+    for story in published:
+        for source in story.get("sources", []) if isinstance(story.get("sources"), list) else []:
+            if isinstance(source, Mapping) and source.get("url"):
+                cited_hashes.add(canonical_url_hash(str(source["url"])))
+        for source_id in story.get("source_ids", []) if isinstance(story.get("source_ids"), list) else []:
+            if isinstance(source_id, str) and source_id.startswith("https://"):
+                cited_hashes.add(canonical_url_hash(source_id))
+    return [item for item in fetched
+            if str(item.get("url") or "").startswith("https://")
+            and canonical_url_hash(str(item["url"])) in cited_hashes]
+
+
 def run(mode: str, gemini_key: str | None) -> dict[str, int]:
     now = datetime.now(timezone.utc)
     config = ROOT / "config"
@@ -146,12 +168,13 @@ def run(mode: str, gemini_key: str | None) -> dict[str, int]:
     quota = QuotaManager(data_dir / "quota_state.json", policy)
     quota.write_status(docs_data / "system_status.json", ROOT)
 
-    all_fetched = fetch_items(load_sources(config / "rss_sources.json"))
+    sources = load_sources(config / "rss_sources.json")
+    all_fetched = fetch_items(sources)
     incremental = filter_incremental(all_fetched, history, lower_bound, now)
     bundles = cluster_articles(incremental)
-    LOG.info("Incremental local clusters: items=%d bundles=%d", len(incremental), len(bundles))
+    LOG.info("Funnel: fetched=%d incremental=%d clusters=%d", len(all_fetched), len(incremental), len(bundles))
     fresh, followup_candidates = split_new_and_followups(bundles, history, now)
-    LOG.info("Dual-track classification: new=%d followup_candidates=%d", len(fresh), len(followup_candidates))
+    LOG.info("Funnel: new=%d followup_candidates=%d", len(fresh), len(followup_candidates))
 
     editor: AIEditor | None = None
     stories: list[dict[str, Any]] = []
@@ -172,6 +195,11 @@ def run(mode: str, gemini_key: str | None) -> dict[str, int]:
                              sum(x["action"] == "NEW_FOLLOWUP" for x in decisions))
                 if fresh:
                     stories = editor.edit_batch(fresh, str(ROOT))
+                status_counts = Counter(str(item.get("status", "missing")) for item in stories if isinstance(item, dict))
+                validation_counts = Counter(error for item in stories if isinstance(item, dict)
+                                            for error in item.get("programmatic_errors", []) if isinstance(error, str))
+                LOG.info("AI funnel: input_events=%d returned=%d statuses=%s validation_errors=%s",
+                         len(fresh), len(stories), dict(status_counts), dict(validation_counts))
                 if not any(x.get("status") == "publish" for x in stories if isinstance(x, dict)):
                     fallback_reason = "Gemini returned no publishable stories"
             except Exception as exc:
@@ -187,8 +215,6 @@ def run(mode: str, gemini_key: str | None) -> dict[str, int]:
         LOG.info("Official RSS fallback candidates=%d", len(fallback))
         merged.extend(fallback)
 
-    # Persist follow-up updates already applied to history records. Build artifacts
-    # before advancing last_successful_run so failures can retry the same time range.
     atomic_write_json(data_dir / "stories.json", {"generated_at":now.isoformat(),"mode":mode,"items":merged})
     entity_path = config / "politicians.json"
     entities = load_json(entity_path) if entity_path.exists() else {"entities":[]}
@@ -201,7 +227,11 @@ def run(mode: str, gemini_key: str | None) -> dict[str, int]:
                              entity_index=entities, edition_limits=edition_limits if isinstance(edition_limits, dict) else None)
     quota.write_status(docs_data / "system_status.json", ROOT)
     published = [item for item in visible if item.get("status") == "publish"]
-    record_success(history_path, history, now, all_fetched, published)
+    cited_items = published_source_items(published, all_fetched)
+    LOG.info("Publish funnel: merged=%d visible=%d published=%d cited_rss_urls=%d", len(merged), len(visible), len(published), len(cited_items))
+    LOG.info("Artifact outputs: stories=%s live=%s live_items=%d", data_dir / "stories.json", docs_data / "live.json", counts.get("live", 0))
+    # Advance source dedupe only for URLs that were actually included in a published story.
+    record_success(history_path, history, now, cited_items, published)
     LOG.info("Published artifacts=%s; history index updated", json.dumps(counts, ensure_ascii=False))
     return counts
 
