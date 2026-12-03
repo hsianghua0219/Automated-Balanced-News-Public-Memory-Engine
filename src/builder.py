@@ -1,4 +1,4 @@
-"""Build static JSON artifacts under docs/ without inventing missing editions."""
+"""Static artifact builder with atomic JSON writes."""
 from __future__ import annotations
 
 import json
@@ -12,13 +12,13 @@ from zoneinfo import ZoneInfo
 
 TAIPEI = ZoneInfo("Asia/Taipei")
 EDITION_WINDOWS = {"morning": (6, 12), "noon": (12, 18), "evening": (18, 23), "night": (23, 24)}
-ARCHIVE_WINDOWS = {"daily", "weekly", "monthly", "yearly"}
 
 
-def _write_json(path: Path, value: Any) -> None:
+def atomic_write_json(path: Path, value: Any) -> None:
+    path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     serialized = json.dumps(value, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
-    temporary_name = None
+    temporary_name: str | None = None
     try:
         with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent,
                                          prefix=f".{path.name}.", suffix=".tmp", delete=False) as handle:
@@ -37,29 +37,26 @@ def _published(item: Mapping[str, Any]) -> datetime | None:
     if not value:
         return None
     try:
-        dt = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
-        return dt if dt.tzinfo else None
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        return parsed if parsed.tzinfo else None
     except ValueError:
         return None
 
 
 def _edition_payload(name: str, selected: list[dict[str, Any]], current: datetime) -> dict[str, Any]:
-    """Provide both full articles and a lightweight, evidence-derived digest."""
-    highlights = [
-        {"headline": str(item.get("headline") or item.get("title") or "未命名報導"),
-         "summary": str(item.get("summary") or item.get("standfirst") or ""),
-         "event_id": str(item.get("event_id") or item.get("id") or "")}
-        for item in selected[:5]
-    ]
+    highlights = [{"headline": str(item.get("headline") or item.get("title") or "未命名報導"),
+                   "summary": str(item.get("summary") or item.get("standfirst") or ""),
+                   "event_id": str(item.get("event_id") or item.get("id") or "")}
+                  for item in selected[:5]]
     return {"edition": name, "timezone": "Asia/Taipei", "generated_at": current.isoformat(),
             "summary": {"title": f"{name}刊重點摘要", "item_count": len(selected), "highlights": highlights},
             "items": selected}
 
 
 def build_artifacts(stories: Iterable[Mapping[str, Any]], docs_dir: str | Path, *, now: datetime | None = None,
-                    quota_status: Mapping[str, Any] | None = None, entity_index: Mapping[str, Any] | None = None,
+                    quota_status: Mapping[str, Any] | None = None,
+                    entity_index: Mapping[str, Any] | None = None,
                     edition_limits: Mapping[str, int] | None = None) -> dict[str, int]:
-    """Write atomic, static JSON artifacts and always materialize all four slots."""
     root = Path(docs_dir)
     current = now or datetime.now(timezone.utc)
     if current.tzinfo is None:
@@ -67,7 +64,7 @@ def build_artifacts(stories: Iterable[Mapping[str, Any]], docs_dir: str | Path, 
     taipei_now = current.astimezone(TAIPEI)
     published = [dict(story) for story in stories if story.get("status") == "publish"]
     published.sort(key=lambda story: _published(story) or datetime.min.replace(tzinfo=timezone.utc), reverse=True)
-    _write_json(root / "live.json", {"generated_at": current.isoformat(), "items": published})
+    atomic_write_json(root / "live.json", {"generated_at": current.isoformat(), "items": published})
     counts = {"live": len(published), "editions": 0, "profiles": 0}
     timed = [(story, _published(story).astimezone(TAIPEI)) for story in published if _published(story) is not None]
 
@@ -82,29 +79,25 @@ def build_artifacts(stories: Iterable[Mapping[str, Any]], docs_dir: str | Path, 
         cap = (edition_limits or {}).get(name)
         if isinstance(cap, int) and not isinstance(cap, bool) and cap >= 0:
             selected = selected[:cap]
-        _write_json(root / "editions" / f"{name}.json", _edition_payload(name, selected, current))
+        atomic_write_json(root / "editions" / f"{name}.json", _edition_payload(name, selected, current))
         counts["editions"] += 1
 
-    periods = {
-        "daily": (taipei_now.date(), taipei_now - timedelta(days=1)),
-        "weekly": (None, taipei_now - timedelta(days=7)),
-        "monthly": (None, taipei_now - timedelta(days=30)),
-        "yearly": (None, taipei_now - timedelta(days=365)),
-    }
+    periods = {"daily": (taipei_now.date(), taipei_now - timedelta(days=1)),
+               "weekly": (None, taipei_now - timedelta(days=7)),
+               "monthly": (None, taipei_now - timedelta(days=30)),
+               "yearly": (None, taipei_now - timedelta(days=365))}
     for name, (exact_date, lower) in periods.items():
         selected = [story for story, dt in timed if (dt.date() == exact_date if exact_date else dt >= lower)]
         cap = (edition_limits or {}).get(name)
         if isinstance(cap, int) and not isinstance(cap, bool) and cap >= 0:
             selected = selected[:cap]
-        # Archives are separately grouped and may be empty; writing an explicit
-        # empty payload prevents stale prior-period content from masquerading as current.
-        _write_json(root / "editions" / f"{name}.json", _edition_payload(name, selected, current))
+        atomic_write_json(root / "editions" / f"{name}.json", _edition_payload(name, selected, current))
         counts["editions"] += 1
 
     if entity_index is not None:
-        entities = entity_index.get("entities", [])
         profile_dir = root / "people"
         ids: set[str] = set()
+        entities = entity_index.get("entities", [])
         if isinstance(entities, list):
             for entity in entities:
                 if not isinstance(entity, Mapping):
@@ -114,8 +107,8 @@ def build_artifacts(stories: Iterable[Mapping[str, Any]], docs_dir: str | Path, 
                     continue
                 ids.add(entity_id)
                 profile = {key: entity[key] for key in ("id", "display_name", "aliases", "jurisdiction", "roles", "records") if key in entity}
-                _write_json(profile_dir / f"{entity_id}.json", profile)
+                atomic_write_json(profile_dir / f"{entity_id}.json", profile)
                 counts["profiles"] += 1
     if quota_status is not None:
-        _write_json(root / "quota.json", dict(quota_status))
+        atomic_write_json(root / "quota.json", dict(quota_status))
     return counts
