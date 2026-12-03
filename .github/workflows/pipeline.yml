@@ -14,12 +14,7 @@ on:
         required: true
         default: live
         type: choice
-        options:
-          - live
-          - morning
-          - noon
-          - evening
-          - night
+        options: [live, morning, noon, evening, night]
 
 permissions:
   contents: write
@@ -37,16 +32,13 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
-
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: pip
-
       - name: Install dependencies
         run: pip install -r requirements.txt
-
       - name: Determine edition mode
         id: mode
         shell: bash
@@ -63,23 +55,23 @@ jobs:
             23) echo "value=night" >> "$GITHUB_OUTPUT" ;;
             *) echo "value=live" >> "$GITHUB_OUTPUT" ;;
           esac
-
       - name: Run pipeline
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: python src/pipeline.py --mode "${{ steps.mode.outputs.value }}"
-
-      - name: Commit and push generated artifacts
+        run: python src/safe_pipeline.py --mode "${{ steps.mode.outputs.value }}"
+      - name: Commit and push generated docs
         shell: bash
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data docs
+          git add docs/
           if git diff --cached --quiet; then
-            echo "No generated artifact changes."
+            echo "No docs changes to publish: generated files and run telemetry match the current revision."
             exit 0
           fi
+          output_count="$(python -c 'import json,pathlib; p=pathlib.Path("docs/data/live.json"); d=json.loads(p.read_text()) if p.exists() else {}; print(len(d.get("items", [])))')"
+          run_date="$(date -u +%F)"
           git diff --cached --stat
-          git diff --cached --quiet || git commit -m "chore: publish ${{ steps.mode.outputs.value }} news artifacts"
+          git commit -m "chore: publish ${run_date} news artifacts (${output_count} outputs)"
           git pull --rebase origin main
           git push origin main
