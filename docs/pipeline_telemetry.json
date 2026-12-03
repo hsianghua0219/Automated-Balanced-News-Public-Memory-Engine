@@ -1,11 +1,11 @@
 {
   "error_classification": {
-    "gemini_request_error": 1
+    "ServerError": 1
   },
   "input_events": 11,
   "mode": "live",
   "returned": 0,
-  "started_at": "2026-12-03T17:43:43.317801+00:00",
+  "started_at": "2026-12-03T18:55:31.138467+00:00",
   "status": "success",
-  "timestamp": "2026-12-03T17:50:50.408703+00:00"
+  "timestamp": "2026-12-03T19:00:26.684492+00:00"
 }
