@@ -50,6 +50,14 @@ def _publisher(item: Mapping[str, Any]) -> str:
     return str(item.get("publisher_id") or item.get("publisher") or item.get("source_id") or "unknown").strip().casefold()
 
 
+def _source_sort_key(item: Mapping[str, Any]) -> tuple[int, datetime, str]:
+    """Sort valid timestamps chronologically, placing unknown timestamps last."""
+    stamp = _timestamp(item)
+    return (0 if stamp is not None else 1,
+            stamp or datetime.max.replace(tzinfo=timezone.utc),
+            str(item.get("url") or ""))
+
+
 def _viral(items: list[Mapping[str, Any]], window_hours: int = 3, threshold: int = 5) -> tuple[bool, int]:
     dated = sorted((stamp, _publisher(item)) for item in items if (stamp := _timestamp(item)) is not None)
     best = 0
@@ -62,14 +70,15 @@ def _viral(items: list[Mapping[str, Any]], window_hours: int = 3, threshold: int
 
 
 def cluster_articles(items: Iterable[Mapping[str, Any]], *, threshold: float = 0.57, window_hours: int = 6) -> list[dict[str, Any]]:
-    """Group RSS headlines and retain only compact timeline/source indexes."""
+    """Group headline signals; retain only ID/title/time/URL plus source attribution."""
     articles = []
     for raw in items:
         title = str(raw.get("title") or "").strip()
         url = str(raw.get("url") or "").strip()
         if not title or not url:
             continue
-        # Explicitly discard RSS summary/content fields even if a caller provides them.
+        # Explicit allowlist prevents summary/content/full-text fields from
+        # entering grouping, results, timelines, or the AI-facing articles list.
         articles.append({key: raw.get(key, "") for key in (
             "id", "title", "url", "published_at", "source_id", "publisher", "publisher_id", "source_kind"
         )})
@@ -99,21 +108,25 @@ def cluster_articles(items: Iterable[Mapping[str, Any]], *, threshold: float = 0
         viral, count_3h = _viral(group)
         times = [_timestamp(item) for item in group]
         times = [stamp for stamp in times if stamp is not None]
-        sources = [{"publisher": str(item.get("publisher") or item.get("source_id") or "來源"),
-                    "title": str(item.get("title") or "")[:240], "url": str(item.get("url") or ""),
-                    "published_at": str(item.get("published_at") or ""),
-                    "source_id": str(item.get("id") or item.get("url") or "")}
-                   for item in group]
-        timeline = [{"published_at": source["published_at"], "title": source["title"],
-                     "url": source["url"], "publisher": source["publisher"]}
-                    for source in sorted(sources, key=lambda x: x["published_at"])]
+        sources = [{
+            "id": str(item.get("id") or item.get("url") or ""),
+            "publisher": str(item.get("publisher") or item.get("source_id") or "來源"),
+            "title": str(item.get("title") or "")[:240],
+            "url": str(item.get("url") or ""),
+            "published_at": str(item.get("published_at") or ""),
+            "source_id": str(item.get("id") or item.get("url") or ""),
+        } for item in sorted(group, key=_source_sort_key)]
+        timeline = [{key: source[key] for key in ("published_at", "publisher", "url", "title", "id")} for source in sources]
+        # Existing AIEditor consumes `articles`; provide only the compact signal
+        # contract, never feed summary/body text through this compatibility field.
+        articles_for_event = [{key: source[key] for key in ("id", "title", "published_at", "url", "publisher")} for source in sources]
         text = " ".join(source["title"] for source in sources).casefold()
         result.append({
             "id": event_id, "event_id": event_id,
             "headline": str(group[0].get("title") or "")[:240],
             "title": str(group[0].get("title") or "")[:240],
             "published_at": min(times).isoformat() if times else "",
-            "timeline": timeline, "sources": sources,
+            "timeline": timeline, "sources": sources, "articles": articles_for_event,
             "source_ids": [source["source_id"] for source in sources],
             "publisher_count": len(pubs), "publisher_ids": pubs,
             "is_viral_breakout": viral, "publishers_in_3h": count_3h,

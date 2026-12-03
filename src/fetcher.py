@@ -47,7 +47,7 @@ def decode_google_news_url(url: str) -> str:
 
 
 def fetch_rss(source: Mapping[str, Any], timeout: int = 8, max_items: int = 100, session: requests.Session | None = None) -> list[dict[str, Any]]:
-    """Fetch one configured feed; a failure is logged and isolated to that source."""
+    """Fetch one configured feed as compact headline signals, never article bodies."""
     url = source.get("feed_url")
     if not isinstance(url, str) or not _https_url(url):
         if source.get("feed_url_template"):
@@ -83,18 +83,16 @@ def fetch_rss(source: Mapping[str, Any], timeout: int = 8, max_items: int = 100,
         if (urlparse(link).hostname or "").lower().endswith("news.google.com"):
             link = decode_google_news_url(link)
         published = entry.get("published") or entry.get("updated") or ""
-        summary_html = str(entry.get("summary", ""))
-        content_parts = entry.get("content") or []
-        if content_parts and isinstance(content_parts, list):
-            summary_html = str(content_parts[0].get("value", summary_html))
+        # Do not parse, extract, or retain RSS summary/content fields. The event
+        # index operates only on the article identity, headline, time and URL.
         items.append({
+            "id": link,
+            "title": BeautifulSoup(str(entry.get("title", "")), "html.parser").get_text(" ", strip=True)[:500],
+            "published_at": str(published),
+            "url": link,
+            # Compact source attribution is retained for the event timeline.
             "source_id": str(source.get("id", "")),
             "publisher": str(source.get("name", "")),
-            "title": BeautifulSoup(str(entry.get("title", "")), "html.parser").get_text(" ", strip=True)[:500],
-            "url": link,
-            "published_at": str(published),
-            "summary": BeautifulSoup(summary_html, "html.parser").get_text(" ", strip=True)[:5000],
-            "content": "",
         })
     return items
 
