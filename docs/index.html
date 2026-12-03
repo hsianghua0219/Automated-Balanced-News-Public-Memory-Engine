@@ -6,7 +6,9 @@
   <meta name="description" content="依可追溯來源整理的即時新聞與定期深度刊物。">
   <title>公共記憶新聞室</title>
   <link rel="stylesheet" href="./assets/style.css">
+  <link rel="stylesheet" href="./assets/newsroom-controls.css">
   <script src="./app.js" defer></script>
+  <script src="./newsroom-controls.js" defer></script>
 </head>
 <body>
   <header class="masthead">
@@ -55,12 +57,13 @@
               <button class="segment preference-button" type="button" data-pref="text-size" data-value="large" aria-label="大字 19 像素" aria-pressed="false">A+</button>
               <button class="segment preference-button" type="button" data-pref="text-size" data-value="xlarge" aria-label="特大字 21 像素" aria-pressed="false">A++</button>
             </div>
+            <button class="reader-tools-close" type="button" aria-label="關閉字體與字級設定" title="關閉">×</button>
           </div>
         </details>
         <div class="feed-tools">
-          <label class="compact-toggle" for="politics-toggle">
-            <input id="politics-toggle" type="checkbox" aria-label="隱藏政治攻防">
-            <span>隱藏政治攻防</span>
+          <label class="toggle politics-toggle" for="politics-toggle">
+            <input class="toggle-input" id="politics-toggle" type="checkbox" aria-label="隱藏政治攻防">
+            <span class="toggle-track" aria-hidden="true"></span><span>隱藏政治攻防</span>
           </label>
           <span id="feed-status" class="muted" aria-live="polite">載入中…</span>
         </div>
@@ -72,14 +75,14 @@
       <p class="muted">依目前載入的文章時間戳整理；此圖描述資料分布，不代表報導真偽或重要性。</p>
       <svg id="coverage-chart" viewBox="0 0 640 230" role="img" aria-label="目前刊物各時段文章數量圖表"></svg>
     </section>
-    <details class="system-status-section">
-      <summary>系統狀態與執行資訊</summary>
+    <section class="system-status-section" aria-labelledby="status-title">
+      <h2 id="status-title">系統狀態</h2>
       <div class="dashboard" aria-live="polite">
         <div class="metric"><span>今日 AI 額度</span><strong id="quota-remaining">讀取中…</strong><span id="quota-detail" class="status-note"></span></div>
         <div class="metric"><span>倉庫容量</span><strong id="storage-used">讀取中…</strong><span id="storage-detail" class="status-note"></span></div>
         <div class="metric"><span>系統模式</span><strong id="system-mode">—</strong><span id="status-updated" class="status-note"></span></div>
       </div>
-    </details>
+    </section>
   </main>
   <footer><hr><p class="muted">資料僅依刊載來源整理。查證與司法狀態請以原始文件及更新時間為準。</p></footer>
 </body>
