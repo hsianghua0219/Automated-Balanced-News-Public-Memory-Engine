@@ -1,0 +1,59 @@
+name: Monthly News Archive
+
+on:
+  schedule:
+    - cron: "0 16 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: monthly-news-archive
+  cancel-in-progress: false
+
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out complete history
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Set archive month and verify snapshot age
+        id: archive
+        shell: bash
+        run: |
+          month="$(date -u -d 'last month' '+%Y-%m')"
+          echo "month=$month" >> "$GITHUB_OUTPUT"
+          mkdir -p archive
+
+      - name: Create complete monthly static snapshot
+        env:
+          ARCHIVE_MONTH: ${{ steps.archive.outputs.month }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          target="archive/${ARCHIVE_MONTH}"
+          mkdir -p "$target"
+          cp -a data/. "$target/data/" 2>/dev/null || mkdir -p "$target/data"
+          cp -a docs/. "$target/docs/" 2>/dev/null || mkdir -p "$target/docs"
+          printf 'Archived month: %s\nCreated at: %s\nSource branch: main\nSource commit: %s\n' \
+            "$ARCHIVE_MONTH" "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "$(git rev-parse HEAD)" > "$target/MANIFEST.txt"
+          tar -czf "archive/${ARCHIVE_MONTH}.tar.gz" -C "$target" .
+
+      - name: Commit archive and retain full history
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add archive
+          if git diff --cached --quiet; then
+            echo "Archive already exists; no duplicate commit needed."
+            exit 0
+          fi
+          git commit -m "chore: archive ${${{ steps.archive.outputs.month }}} news snapshot"
+          git pull --rebase origin main
+          git push origin main

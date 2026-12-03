@@ -1,0 +1,85 @@
+name: News Pipeline
+
+on:
+  schedule:
+    - cron: "*/20 * * * *"
+    - cron: "0 22 * * *"
+    - cron: "0 4 * * *"
+    - cron: "0 10 * * *"
+    - cron: "0 15 * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "live or depth edition"
+        required: true
+        default: live
+        type: choice
+        options:
+          - live
+          - morning
+          - noon
+          - evening
+          - night
+
+permissions:
+  contents: write
+
+concurrency:
+  group: news-pipeline
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Determine edition mode
+        id: mode
+        shell: bash
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            echo "value=${{ inputs.mode }}" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          hour="$(date -u -d '8 hours ago' '+%-H')"
+          case "$hour" in
+            06) echo "value=morning" >> "$GITHUB_OUTPUT" ;;
+            12) echo "value=noon" >> "$GITHUB_OUTPUT" ;;
+            18) echo "value=evening" >> "$GITHUB_OUTPUT" ;;
+            23) echo "value=night" >> "$GITHUB_OUTPUT" ;;
+            *) echo "value=live" >> "$GITHUB_OUTPUT" ;;
+          esac
+
+      - name: Run pipeline
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python src/pipeline.py --mode "${{ steps.mode.outputs.value }}"
+
+      - name: Commit and push generated artifacts
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data docs
+          if git diff --cached --quiet; then
+            echo "No generated artifact changes."
+            exit 0
+          fi
+          git diff --cached --stat
+          git diff --cached --quiet || git commit -m "chore: publish ${{ steps.mode.outputs.value }} news artifacts"
+          git pull --rebase origin main
+          git push origin main
