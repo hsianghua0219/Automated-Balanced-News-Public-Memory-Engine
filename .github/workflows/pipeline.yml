@@ -73,5 +73,7 @@ jobs:
           run_date="$(date -u +%F)"
           git diff --cached --stat
           git commit -m "chore: publish ${run_date} news artifacts (${output_count} outputs)"
-          git pull --rebase origin main
+          # The pipeline updates tracked data/ state as well as docs/. Keep those
+          # intentional unstaged changes while rebasing the committed docs output.
+          git pull --rebase --autostash origin main
           git push origin main
