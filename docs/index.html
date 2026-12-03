@@ -13,31 +13,15 @@
     <div><a href="./index.html" aria-label="公共記憶新聞室首頁"><span class="kicker">PUBLIC MEMORY / TAIWAN</span><h1>公共記憶新聞室</h1></a></div>
     <div class="masthead-actions">
       <div class="theme-switch" role="group" aria-label="色彩主題">
-        <button class="theme-button preference-button" type="button" data-pref="theme" data-value="light" aria-label="切換明亮主題" title="明亮主題" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#icon-sun"/></svg></button>
-        <button class="theme-button preference-button" type="button" data-pref="theme" data-value="dark" aria-label="切換深色主題" title="深色主題" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#icon-moon"/></svg></button>
+        <button class="theme-button preference-button" type="button" data-pref="theme" data-value="light" aria-label="明亮主題" title="明亮主題" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#icon-sun"/></svg></button>
+        <button class="theme-button preference-button" type="button" data-pref="theme" data-value="dark" aria-label="深色主題" title="深色主題" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#icon-moon"/></svg></button>
       </div>
       <a class="pill-button" href="./politician.html"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#icon-timeline"/></svg>政治人物檔案</a>
     </div>
   </header>
   <main>
-    <section aria-labelledby="status-title">
-      <h2 id="status-title">系統狀態</h2>
-      <div class="dashboard" aria-live="polite">
-        <div class="metric"><span>今日 AI 額度</span><strong id="quota-remaining">讀取中…</strong><span id="quota-detail" class="status-note"></span></div>
-        <div class="metric"><span>倉庫容量</span><strong id="storage-used">讀取中…</strong><span id="storage-detail" class="status-note"></span></div>
-        <div class="metric"><span>系統模式</span><strong id="system-mode">—</strong><span id="status-updated" class="status-note"></span></div>
-      </div>
-    </section>
     <section class="news-section" aria-labelledby="news-title">
       <h2 id="news-title">新聞刊物</h2>
-      <div class="toolbar">
-        <label class="toggle" for="politics-toggle">
-          <svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#icon-filter"/></svg>
-          <input class="toggle-input" id="politics-toggle" type="checkbox" aria-label="隱藏純政治攻防">
-          <span class="toggle-track" aria-hidden="true"></span><span>隱藏政治攻防</span>
-        </label>
-        <span id="feed-status" class="muted" aria-live="polite">正在載入新聞資料…</span>
-      </div>
       <nav class="news-nav" aria-label="新聞分類">
         <button class="news-nav-link" type="button" data-view="live" aria-current="page">即時新聞</button>
         <button class="news-nav-link" type="button" data-view="today" aria-current="false">本日重點</button>
@@ -56,22 +40,31 @@
         <button class="text-nav-link" type="button" data-archive="yearly" aria-current="false">年刊</button>
       </nav>
       <section id="digest-summary" class="digest-summary" aria-live="polite" aria-label="本日時段重點摘要" hidden></section>
-      <details class="reader-tools" id="home-reader-tools">
-        <summary>閱讀字體與字級</summary>
-        <div class="reader-tool-controls">
-          <div class="segmented-control" role="group" aria-label="字體風格">
-            <button class="segment preference-button" type="button" data-pref="font" data-value="classic" aria-pressed="true">經典</button>
-            <button class="segment preference-button" type="button" data-pref="font" data-value="sans" aria-pressed="false">黑體</button>
-            <button class="segment preference-button" type="button" data-pref="font" data-value="serif" aria-pressed="false">明體</button>
+      <div class="news-controls-row">
+        <details class="reader-tools" id="home-reader-tools">
+          <summary>閱讀字體與字級</summary>
+          <div class="reader-tool-controls">
+            <div class="segmented-control" role="group" aria-label="字體風格">
+              <button class="segment preference-button" type="button" data-pref="font" data-value="classic" aria-pressed="true">經典</button>
+              <button class="segment preference-button" type="button" data-pref="font" data-value="sans" aria-pressed="false">黑體</button>
+              <button class="segment preference-button" type="button" data-pref="font" data-value="serif" aria-pressed="false">明體</button>
+            </div>
+            <div class="segmented-control" role="group" aria-label="內文字級">
+              <button class="segment preference-button" type="button" data-pref="text-size" data-value="small" aria-label="小字 15 像素" aria-pressed="false">A−</button>
+              <button class="segment preference-button" type="button" data-pref="text-size" data-value="standard" aria-label="標準字 17 像素" aria-pressed="true">A</button>
+              <button class="segment preference-button" type="button" data-pref="text-size" data-value="large" aria-label="大字 19 像素" aria-pressed="false">A+</button>
+              <button class="segment preference-button" type="button" data-pref="text-size" data-value="xlarge" aria-label="特大字 21 像素" aria-pressed="false">A++</button>
+            </div>
           </div>
-          <div class="segmented-control" role="group" aria-label="內文字級">
-            <button class="segment preference-button" type="button" data-pref="text-size" data-value="small" aria-label="小字 15 像素" aria-pressed="false">A−</button>
-            <button class="segment preference-button" type="button" data-pref="text-size" data-value="standard" aria-label="標準字 17 像素" aria-pressed="true">A</button>
-            <button class="segment preference-button" type="button" data-pref="text-size" data-value="large" aria-label="大字 19 像素" aria-pressed="false">A+</button>
-            <button class="segment preference-button" type="button" data-pref="text-size" data-value="xlarge" aria-label="特大字 21 像素" aria-pressed="false">A++</button>
-          </div>
+        </details>
+        <div class="feed-tools">
+          <label class="compact-toggle" for="politics-toggle">
+            <input id="politics-toggle" type="checkbox" aria-label="隱藏政治攻防">
+            <span>隱藏政治攻防</span>
+          </label>
+          <span id="feed-status" class="muted" aria-live="polite">載入中…</span>
         </div>
-      </details>
+      </div>
       <div id="story-list" class="story-list" aria-live="polite"></div>
     </section>
     <section class="chart-wrap" aria-labelledby="chart-title">
@@ -79,6 +72,14 @@
       <p class="muted">依目前載入的文章時間戳整理；此圖描述資料分布，不代表報導真偽或重要性。</p>
       <svg id="coverage-chart" viewBox="0 0 640 230" role="img" aria-label="目前刊物各時段文章數量圖表"></svg>
     </section>
+    <details class="system-status-section">
+      <summary>系統狀態與執行資訊</summary>
+      <div class="dashboard" aria-live="polite">
+        <div class="metric"><span>今日 AI 額度</span><strong id="quota-remaining">讀取中…</strong><span id="quota-detail" class="status-note"></span></div>
+        <div class="metric"><span>倉庫容量</span><strong id="storage-used">讀取中…</strong><span id="storage-detail" class="status-note"></span></div>
+        <div class="metric"><span>系統模式</span><strong id="system-mode">—</strong><span id="status-updated" class="status-note"></span></div>
+      </div>
+    </details>
   </main>
   <footer><hr><p class="muted">資料僅依刊載來源整理。查證與司法狀態請以原始文件及更新時間為準。</p></footer>
 </body>
