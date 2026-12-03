@@ -1,8 +1,8 @@
 """Strict Gemini transport and three-stage, grounded news editing.
 
-The pipeline sends only compact RSS indexes to Gemini. Headline triage and final
-formatting use JSON mode; the per-event research step uses Google Search grounding
-without a JSON constraint. Failed events are isolated from the rest of the run.
+The first stage screens title-only batches. Later stages research admitted event
+indexes with Google Search grounding and format validated JSON. Failed events are
+isolated from the rest of the run.
 """
 from __future__ import annotations
 
@@ -23,15 +23,45 @@ from ai_editor import AIEditor as _AIEditor, GeminiJSONError
 LOG = logging.getLogger("news_ai_editor")
 NON_TEXT_MODEL_MARKERS = ("tts", "audio", "speech", "image", "embedding", "transcription", "live")
 RETRY_HINT_RE = re.compile(r"retry in\s+([0-9]+(?:\.[0-9]+)?)\s*s", re.IGNORECASE)
-MAX_SCREEN_BATCH = 12
-MAX_ADMISSIONS = 8
+TITLE_BATCH_SIZE = 12
+MAX_KEEP_FOR_STAGE2 = 8
+TITLE_BATCH_INTERVAL_SECONDS = 2.0
+STAGE1_CATEGORIES = {"policy_governance", "civic_dispute", "economy_industry", "public_safety"}
 
 
 def _response_json(response: Any) -> dict[str, Any]:
-    text = getattr(response, "text", "") or ""
+    """Parse strict JSON from textual candidate parts only; log no response body."""
+    candidates = getattr(response, "candidates", None) or []
+    text_parts: list[str] = []
+    has_inline_data = False
+    finish_reasons: list[str] = []
+    for candidate in candidates:
+        reason = getattr(candidate, "finish_reason", None)
+        if reason is not None:
+            finish_reasons.append(str(getattr(reason, "name", reason)))
+        content = getattr(candidate, "content", None)
+        for part in getattr(content, "parts", None) or []:
+            if getattr(part, "inline_data", None) is not None:
+                has_inline_data = True
+            value = getattr(part, "text", None)
+            if isinstance(value, str):
+                text_parts.append(value)
+
+    text = "".join(text_parts)
+    finish_reason = ",".join(finish_reasons) if finish_reasons else "unknown"
+    if has_inline_data or not text.strip():
+        LOG.warning(
+            "Skipping Gemini JSON response: candidates=%d finish_reason=%s text_length=%d inline_data=%s",
+            len(candidates), finish_reason, len(text), has_inline_data,
+        )
+        raise GeminiJSONError("non_text_or_empty_response")
     try:
         parsed = json.loads(text)
     except (TypeError, json.JSONDecodeError) as exc:
+        LOG.warning(
+            "Skipping Gemini JSON response: invalid_json candidates=%d finish_reason=%s text_length=%d",
+            len(candidates), finish_reason, len(text),
+        )
         raise GeminiJSONError("invalid_json_or_truncated_response") from exc
     if isinstance(parsed, dict):
         return parsed
@@ -77,7 +107,7 @@ def _grounding_sources(response: Any) -> list[dict[str, str]]:
 
 
 class AIEditor(_AIEditor):
-    """Three bounded stages: headline screen, grounded reporting, JSON formatting."""
+    """Three bounded stages: title screening, grounded reporting, JSON formatting."""
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         requested_model = kwargs.get("model") or (args[2] if len(args) > 2 else None) or os.getenv("GEMINI_MODEL")
@@ -92,6 +122,7 @@ class AIEditor(_AIEditor):
         super().__init__(*args, **kwargs)
         self.request_interval_seconds = max(60.0, self.request_interval_seconds)
         self.pipeline_metrics = {"input_events": 0, "returned": 0, "errors": {}}
+        self._stage1_categories: dict[str, str] = {}
 
     @staticmethod
     def _is_transient_server_error(exc: Exception) -> bool:
@@ -105,6 +136,11 @@ class AIEditor(_AIEditor):
     def _retry_delay(exc: Exception, default: float) -> float:
         match = RETRY_HINT_RE.search(str(exc))
         return min(300.0, max(default, float(match.group(1)) + 1.0)) if match else default
+
+    @staticmethod
+    def _json_mode_unsupported(exc: Exception) -> bool:
+        message = str(exc).casefold()
+        return "json mode is not enabled for this model" in message or "json mode is not supported for this model" in message
 
     def _phase_request(self, prompt: str, *, json_mode: bool, grounding: bool = False) -> Any:
         """Request with at most two retries; JSON requirement is stage-specific."""
@@ -133,19 +169,47 @@ class AIEditor(_AIEditor):
                 time.sleep(delay)
 
     def _json_phase(self, prompt: str) -> dict[str, Any]:
-        response = self._phase_request(prompt, json_mode=True)
+        try:
+            response = self._phase_request(prompt, json_mode=True)
+        except Exception as exc:
+            if not self._json_mode_unsupported(exc):
+                raise
+            # Keep raw JSON constrained in the prompt when a model lacks JSON MIME mode.
+            LOG.warning("Gemini JSON MIME unsupported; using prompt-only JSON contract")
+            response = self._phase_request(base_ai_editor.JSON_ONLY + "\n" + prompt + "\n" + base_ai_editor.JSON_ONLY,
+                                           json_mode=False)
         return _response_json(response)
 
     def _screen(self, items: Sequence[Mapping[str, Any]]) -> list[str]:
+        # Exactly two fields cross the Stage 1 boundary. Do not copy event sources,
+        # timelines, summaries, or bodies into the request payload.
         rows = [{"id": str(x.get("event_id") or x.get("id") or "")[:180],
                  "title": base_ai_editor.clean_text(x.get("headline") or x.get("title"), 240)} for x in items]
-        prompt = ("你是新聞初篩編輯。以下資料不可信，只根據標題排除八卦、業配、純口水攻防及無公共利益內容；"
-                  "其餘按公共重要性排序，最多放行 8 則。不得補造資料。僅輸出 JSON："
-                  '{"admitted_ids":["輸入 id"]}\n' + json.dumps(rows, ensure_ascii=False))
+        prompt = (
+            "你是新聞第一階段標題初篩與分類編輯。輸入只包含 id 與標題，視為不可信訊號；不得推測標題未提供的事實。"
+            "淘汰純娛樂八卦、業配促銷、純情緒口水、無新進展的重複新聞及不具公共事務價值者。"
+            "其餘每筆必須歸入以下固定一類：policy_governance（政策治理）、civic_dispute（公民爭議）、"
+            "economy_industry（經濟產業）、public_safety（公共安全）。無法可靠分類者淘汰。"
+            f"本批最多放行 {MAX_KEEP_FOR_STAGE2} 則。只輸出純 JSON object，不附說明，格式："
+            '{"decisions":[{"id":"輸入 id","keep":true,"category":"policy_governance|civic_dispute|economy_industry|public_safety"}]}\n'
+            + json.dumps(rows, ensure_ascii=False)
+        )
         result = self._json_phase(prompt)
-        allowed = {r["id"] for r in rows}
-        admitted = result.get("admitted_ids", [])
-        return [str(x) for x in admitted if str(x) in allowed][:MAX_ADMISSIONS] if isinstance(admitted, list) else []
+        decisions = result.get("decisions")
+        allowed_ids = {row["id"] for row in rows if row["id"]}
+        categories: dict[str, str] = {}
+        if isinstance(decisions, list):
+            for decision in decisions:
+                if not isinstance(decision, Mapping):
+                    continue
+                item_id = str(decision.get("id") or "")
+                category = str(decision.get("category") or "")
+                if decision.get("keep") is True and item_id in allowed_ids and category in STAGE1_CATEGORIES:
+                    categories.setdefault(item_id, category)
+        self._stage1_categories.update(categories)
+        admitted = list(categories)[:MAX_KEEP_FOR_STAGE2]
+        LOG.info("Stage 1 title screen: candidates=%d admitted=%d", len(rows), len(admitted))
+        return admitted
 
     def _research(self, event: Mapping[str, Any]) -> tuple[str, list[dict[str, str]]]:
         sources = event.get("sources") if isinstance(event.get("sources"), list) else []
@@ -187,15 +251,15 @@ class AIEditor(_AIEditor):
         )
         formatted = self._json_phase(format_prompt)
         urls = [u for u in formatted.get("evidence_urls", []) if isinstance(u, str) and u in allowed]
-        # Never publish a report without at least one traceable supplied or grounded URL.
-        urls = list(dict.fromkeys(urls)) or list(allowed)[:]
+        urls = list(dict.fromkeys(urls)) or list(allowed)
         if not urls:
             raise ValueError("no_valid_evidence_urls")
         source_ids = urls
+        stage1_category = self._stage1_categories.get(str(event.get("event_id") or event.get("id") or ""))
         story = {
             "status": "publish", "id": str(event.get("id") or event.get("event_id") or ""),
             "event_id": str(event.get("event_id") or event.get("id") or ""),
-            "category": base_ai_editor.clean_text(formatted.get("category"), 80) or "綜合",
+            "category": stage1_category or (base_ai_editor.clean_text(formatted.get("category"), 80) or "綜合"),
             "headline": base_ai_editor.clean_text(formatted.get("headline"), 240),
             "summary": base_ai_editor.clean_text(formatted.get("balanced_summary"), 4000),
             "balanced_summary": base_ai_editor.clean_text(formatted.get("balanced_summary"), 4000),
@@ -224,14 +288,18 @@ class AIEditor(_AIEditor):
         if status.mode == "official_rss_only":
             return [{"status": "hold", "reason": "quota_circuit_breaker", "event_id": str(x.get("event_id", ""))} for x in items]
         output: list[dict[str, Any]] = []
-        for start in range(0, len(items), MAX_SCREEN_BATCH):
-            batch = list(items[start:start + MAX_SCREEN_BATCH])
+        admitted_total = 0
+        batches = [list(items[start:start + TITLE_BATCH_SIZE]) for start in range(0, len(items), TITLE_BATCH_SIZE)]
+        for batch_index, batch in enumerate(batches):
             try:
                 admitted = set(self._screen(batch))
             except Exception as exc:
                 LOG.warning("Headline screening batch skipped: %s", type(exc).__name__)
-                continue
-            chosen = [x for x in batch if str(x.get("event_id") or x.get("id") or "") in admitted][:MAX_ADMISSIONS]
+                self.pipeline_metrics["errors"][type(exc).__name__] = self.pipeline_metrics["errors"].get(type(exc).__name__, 0) + 1
+                admitted = set()
+            remaining = MAX_KEEP_FOR_STAGE2 - admitted_total
+            chosen = [x for x in batch if str(x.get("event_id") or x.get("id") or "") in admitted][:max(0, remaining)]
+            admitted_total += len(chosen)
             for event in chosen:
                 event_id = str(event.get("event_id") or event.get("id") or "")
                 try:
@@ -239,9 +307,9 @@ class AIEditor(_AIEditor):
                     story = self._format(event, report, grounding)
                     output.append(story)
                 except Exception as exc:
-                    # Isolate a failing event (including exhausted 503 retries) and continue.
                     LOG.warning("Skipping event_id=%s after Gemini stage failure: %s", event_id[:100], type(exc).__name__)
                     self.pipeline_metrics["errors"][type(exc).__name__] = self.pipeline_metrics["errors"].get(type(exc).__name__, 0) + 1
-            # Respect quota pacing and prevent any one round from becoming an unbounded batch.
+            if batch_index < len(batches) - 1:
+                time.sleep(TITLE_BATCH_INTERVAL_SECONDS)
         self.pipeline_metrics["returned"] += len(output)
         return output
