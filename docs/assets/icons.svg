@@ -1,31 +1,35 @@
-<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
-  <symbol id="icon-gavel" viewBox="0 0 24 24">
-    <path d="m14.5 6.5 3 3M5 21l8.5-8.5M3 19l2 2m4-4 2 2M8 3l3-3 8 8-3 3zM14 13l-3 3" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"/>
-    <path d="M2 22h12" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8"/>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+  <symbol id="icon-sun" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="4"/><path d="M12 2.75v2M12 19.25v2M4.6 4.6l1.42 1.42m11.96 11.96L19.4 19.4M2.75 12h2m14.5 0h2M4.6 19.4l1.42-1.42M18 6.02l1.4-1.42"/>
   </symbol>
-  <symbol id="icon-alert" viewBox="0 0 24 24">
-    <path d="M12 3 2.8 20h18.4L12 3Z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8"/>
-    <path d="M12 9v5m0 3h.01" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2"/>
+  <symbol id="icon-moon" viewBox="0 0 24 24">
+    <path d="M20.1 15.1A8.4 8.4 0 0 1 8.9 3.9 8.5 8.5 0 1 0 20.1 15.1Z"/>
   </symbol>
-  <symbol id="icon-virus" viewBox="0 0 24 24">
-    <circle cx="12" cy="12" r="6.2" fill="none" stroke="currentColor" stroke-width="1.8"/>
-    <path d="M12 2v3.8M12 18.2V22M2 12h3.8m12.4 0H22M4.93 4.93l2.7 2.7m8.74 8.74 2.7 2.7m0-14.14-2.7 2.7m-8.74 8.74-2.7 2.7" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8"/>
-    <circle cx="9.5" cy="10" r=".8" fill="currentColor"/><circle cx="14.7" cy="13.8" r=".8" fill="currentColor"/><circle cx="13.8" cy="8.7" r=".7" fill="currentColor"/>
+  <symbol id="icon-type" viewBox="0 0 24 24">
+    <path d="M3.5 6.5h11M9 5v2M6.5 19l4-9 4 9m-6.7-2h5.4M16.5 9.5h4M18.5 8v1.5m-2 9 2-5 2 5m-3.3-1.3h2.6"/>
   </symbol>
-  <symbol id="icon-heart-hand" viewBox="0 0 24 24">
-    <path d="M20.2 5.8a4.5 4.5 0 0 0-6.4 0L12 7.6l-1.8-1.8a4.5 4.5 0 0 0-6.4 6.4l1.5 1.5L12 20l6.7-6.3 1.5-1.5a4.5 4.5 0 0 0 0-6.4Z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.7"/>
-    <path d="M3 17h4l2 2h5.5a2 2 0 0 0 2-2v-.5h-5l-1.2-1.1H8.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"/>
+  <symbol id="icon-filter" viewBox="0 0 24 24">
+    <path d="M3.5 5.5h17l-6.5 7.2v5.1l-4 2v-7.1L3.5 5.5Z"/>
   </symbol>
-  <symbol id="icon-chart" viewBox="0 0 24 24">
-    <path d="M3 3v18h18" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"/>
-    <path d="m6 15 4-4 3 2 6-7" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"/>
-    <path d="M16 6h3v3" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"/>
+  <symbol id="icon-timeline" viewBox="0 0 24 24">
+    <path d="M6 4v16M6 6h13l-2.5 3L19 12H6m0 5h13l-2.5 2L19 22" transform="translate(0 -2)"/><circle cx="6" cy="4" r="1.5"/><circle cx="6" cy="12" r="1.5"/><circle cx="6" cy="20" r="1.5"/>
   </symbol>
-  <symbol id="icon-quote" viewBox="0 0 24 24">
-    <path d="M10.5 11H5.2A1.2 1.2 0 0 1 4 9.8V5.2A1.2 1.2 0 0 1 5.2 4h4.6A1.2 1.2 0 0 1 11 5.2v6.3c0 4.2-2 7.1-6 8.5m15.5-9h-5.3A1.2 1.2 0 0 1 14 9.8V5.2A1.2 1.2 0 0 1 15.2 4h4.6A1.2 1.2 0 0 1 21 5.2v6.3c0 4.2-2 7.1-6 8.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"/>
+  <symbol id="icon-shield-check" viewBox="0 0 24 24">
+    <path d="M12 3 19 6v5.2c0 4.5-2.8 7.7-7 9.8-4.2-2.1-7-5.3-7-9.8V6l7-3Z"/><path d="m8.5 12 2.2 2.2 4.8-5"/>
   </symbol>
-  <symbol id="icon-verify" viewBox="0 0 24 24">
-    <path d="M12 2.8 14.5 4l2.8-.1 1.2 2.5 2.3 1.6-.7 2.7.7 2.7-2.3 1.6-1.2 2.5-2.8-.1-2.5 1.2-2.5-1.2-2.8.1-1.2-2.5-2.3-1.6.7-2.7-.7-2.7 2.3-1.6 1.2-2.5 2.8.1L12 2.8Z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.6"/>
-    <path d="m8.5 12.2 2.2 2.2 4.8-5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9"/>
+  <symbol id="icon-back" viewBox="0 0 24 24">
+    <path d="M19 12H5m0 0 6-6m-6 6 6 6"/>
+  </symbol>
+  <symbol id="icon-share" viewBox="0 0 24 24">
+    <circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.5m-7.6 7.9 7.6 4.5"/>
+  </symbol>
+  <symbol id="icon-external-link" viewBox="0 0 24 24">
+    <path d="M13 5h6v6m0-6-9 9"/><path d="M18 13v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>
+  </symbol>
+  <symbol id="icon-check" viewBox="0 0 24 24">
+    <path d="m5 12.5 4.5 4.5L19 7"/>
+  </symbol>
+  <symbol id="icon-clock" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>
   </symbol>
 </svg>
