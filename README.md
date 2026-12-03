@@ -1,10 +1,12 @@
 # 📰 Automated Balanced News & Public Memory Engine
 ### 自動化去人化平衡新聞與公共記憶系統
 
-![License](https://shields.io)
-![Governance](https://shields.io)
-![Audit Trail](https://shields.io)
-![Architecture](https://shields.io)
+<p>
+  <kbd>License: MIT</kbd>
+  <kbd>Governance: Zero-Human Intervention</kbd>
+  <kbd>Audit Trail: Git-Backed Immutable</kbd>
+  <kbd>Architecture: Zero-Hotlink | Native SVG</kbd>
+</p>
 
 > **「台灣苦新聞混亂久矣。」**  
 > 既然現代 AI 已具備嚴謹的語意理解與倫理約束能力，我們決定打造一套**連系統管理員都無法手動介入**的全自動新聞聚合與查證引擎——在滿足大眾高密度資訊篩選與即時知情權的同時，透過版本控制技術做到：**新聞留痕、公開溯源、無法無痕竄改（Immutable Audit Trail）**。
