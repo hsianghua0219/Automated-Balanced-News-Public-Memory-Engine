@@ -1,7 +1,8 @@
 """Strict Gemini JSON transport for the publishing pipeline.
 
-This adapter keeps the existing evidence and schema validation while enforcing
-JSON MIME output and reading only textual response parts.
+This adapter keeps the existing evidence and schema validation and reads only
+textual response parts. Models that do not support JSON MIME mode use the same
+JSON-only prompt contract without the unsupported MIME setting.
 """
 from __future__ import annotations
 
@@ -44,7 +45,6 @@ def _response_json(response: Any) -> dict[str, Any]:
         raise GeminiJSONError("non_text_or_empty_response")
 
     try:
-        # JSON MIME output is required; parse the complete textual response only.
         parsed = json.loads(text)
     except (TypeError, json.JSONDecodeError) as exc:
         LOG.warning(
@@ -61,19 +61,42 @@ def _response_json(response: Any) -> dict[str, Any]:
     raise GeminiJSONError("invalid_json_root")
 
 
+def _json_mode_unsupported(exc: Exception) -> bool:
+    """Detect only the model capability error; don't expose the API body in logs."""
+    message = str(exc).casefold()
+    return "json mode is not enabled for this model" in message or "json mode is not supported for this model" in message
+
+
 class AIEditor(_AIEditor):
     """Existing editor with a strict JSON-only Gemini response contract."""
 
     def _generate(self, model: str, prompt: str) -> dict[str, Any]:
-        response = self.client.models.generate_content(
-            model=model,
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                max_output_tokens=8192,
-                temperature=0.2,
-                response_mime_type="application/json",
-            ),
-        )
+        try:
+            response = self.client.models.generate_content(
+                model=model,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    max_output_tokens=8192,
+                    temperature=0.2,
+                    response_mime_type="application/json",
+                ),
+            )
+        except Exception as exc:
+            if not _json_mode_unsupported(exc):
+                raise
+            # The request prompt still requires raw JSON; retry once without the
+            # unsupported MIME option and retain strict textual JSON parsing.
+            LOG.warning(
+                "Gemini model does not support JSON MIME mode; retrying with prompt-only JSON contract"
+            )
+            response = self.client.models.generate_content(
+                model=model,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    max_output_tokens=8192,
+                    temperature=0.2,
+                ),
+            )
         return _response_json(response)
 
     def edit_batch(self, items: Any, quota_root: str = ".") -> list[dict[str, Any]]:
