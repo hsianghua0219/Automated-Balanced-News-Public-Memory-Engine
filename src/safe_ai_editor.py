@@ -1,7 +1,7 @@
 """Strict Gemini JSON transport for the publishing pipeline.
 
-Selects a text-capable Flash model, enforces textual JSON parsing, and honors
-provider retry hints so quota exhaustion does not become an immediate retry loop.
+Selects a text-capable Flash model, enforces textual JSON parsing, honors
+provider retry hints, and retries transient service outages with bounded backoff.
 """
 from __future__ import annotations
 
@@ -112,9 +112,7 @@ class AIEditor(_AIEditor):
             if client is not None:
                 kwargs["model"] = _discover_text_flash_model(client)
         super().__init__(*args, **kwargs)
-        # The free-tier input-token/minute ceiling is low. Space generation and
-        # audit requests across the rolling quota window rather than immediately
-        # consuming the same minute's token budget twice.
+        # Space calls across the free-tier input-token/minute window.
         self.request_interval_seconds = max(60.0, self.request_interval_seconds)
         self.pipeline_metrics = {"input_events": 0, "returned": 0, "errors": {}}
 
@@ -146,13 +144,20 @@ class AIEditor(_AIEditor):
         return _response_json(response)
 
     @staticmethod
+    def _is_transient_server_error(exc: Exception) -> bool:
+        code = getattr(exc, "code", None) or getattr(exc, "status_code", None)
+        try:
+            status = int(code)
+        except (TypeError, ValueError):
+            status = 0
+        return status in {500, 502, 503, 504} or type(exc).__name__.casefold() == "servererror"
+
+    @staticmethod
     def _retry_delay(exc: Exception, default: float) -> float:
         match = RETRY_HINT_RE.search(str(exc))
-        if not match:
-            return default
-        # Add a small margin to the provider's stated window; bound the wait so
-        # one malformed hint cannot stall a hosted job indefinitely.
-        return min(300.0, max(default, float(match.group(1)) + 1.0))
+        if match:
+            return min(300.0, max(default, float(match.group(1)) + 1.0))
+        return default
 
     def _call(self, prompt: str) -> dict[str, Any]:
         prompt = base_ai_editor.JSON_ONLY + "\n\n" + base_ai_editor.clean_text(prompt) + "\n\n" + base_ai_editor.JSON_ONLY
@@ -167,7 +172,7 @@ class AIEditor(_AIEditor):
             except GeminiJSONError:
                 raise
             except Exception as exc:
-                # Avoid logging provider bodies or source content; retain class/model only.
+                # Avoid logging provider bodies or source content.
                 LOG.error("Gemini request failed model=%s error_class=%s", self.model, type(exc).__name__)
                 if self._is_not_found(exc) and not refreshed_model:
                     LOG.warning("Refreshing text-capable model list once after 404")
@@ -175,10 +180,21 @@ class AIEditor(_AIEditor):
                     refreshed_model = True
                     self._json_mime_unsupported = False
                     continue
-                if self._is_rate_limited(exc) and attempts < self.max_retries:
+
+                transient_server_error = self._is_transient_server_error(exc)
+                rate_limited = self._is_rate_limited(exc)
+                if (transient_server_error or rate_limited) and attempts < self.max_retries:
                     attempts += 1
-                    delay = self._retry_delay(exc, self.retry_delay_seconds)
-                    LOG.warning("Gemini rate limit; waiting %.1fs before retry %d/%d", delay, attempts, self.max_retries)
+                    if transient_server_error:
+                        # Short exponential backoff; _pace() additionally keeps
+                        # calls separated by at least the token-quota interval.
+                        default_delay = min(90.0, 15.0 * (2 ** (attempts - 1)))
+                        delay = self._retry_delay(exc, default_delay)
+                        category = "temporary server outage"
+                    else:
+                        delay = self._retry_delay(exc, self.retry_delay_seconds)
+                        category = "rate limit"
+                    LOG.warning("Gemini %s; waiting %.1fs before retry %d/%d", category, delay, attempts, self.max_retries)
                     time.sleep(delay)
                     continue
                 raise
