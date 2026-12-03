@@ -10,21 +10,10 @@
 </head>
 <body>
   <section class="reader-preferences" aria-label="閱讀偏好設定">
-    <span class="reader-label">閱讀設定</span>
+    <span class="reader-label">顯示</span>
     <div class="segmented-control" role="group" aria-label="色彩主題">
-      <button class="segment preference-button" type="button" data-pref="theme" data-value="light" aria-label="暖紙白模式" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#icon-sun"/></svg><span>明亮</span></button>
-      <button class="segment preference-button" type="button" data-pref="theme" data-value="dark" aria-label="深夜模式" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#icon-moon"/></svg><span>深夜</span></button>
-    </div>
-    <div class="segmented-control" role="group" aria-label="字體風格">
-      <button class="segment preference-button" type="button" data-pref="font" data-value="classic" aria-pressed="true">經典</button>
-      <button class="segment preference-button" type="button" data-pref="font" data-value="sans" aria-pressed="false">黑體</button>
-      <button class="segment preference-button" type="button" data-pref="font" data-value="serif" aria-pressed="false">明體</button>
-    </div>
-    <div class="segmented-control" role="group" aria-label="內文字級">
-      <button class="segment preference-button" type="button" data-pref="text-size" data-value="small" aria-label="小字 15 像素" aria-pressed="false">A−</button>
-      <button class="segment preference-button" type="button" data-pref="text-size" data-value="standard" aria-label="標準字 17 像素" aria-pressed="true">A</button>
-      <button class="segment preference-button" type="button" data-pref="text-size" data-value="large" aria-label="大字 19 像素" aria-pressed="false">A+</button>
-      <button class="segment preference-button" type="button" data-pref="text-size" data-value="xlarge" aria-label="特大字 21 像素" aria-pressed="false">A++</button>
+      <button class="segment preference-button" type="button" data-pref="theme" data-value="light" aria-label="暖紙白模式" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#icon-sun"/></svg>明亮</button>
+      <button class="segment preference-button" type="button" data-pref="theme" data-value="dark" aria-label="深夜模式" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#icon-moon"/></svg>深夜</button>
     </div>
   </section>
   <header class="masthead">
@@ -40,7 +29,7 @@
         <div class="metric"><span>系統模式</span><strong id="system-mode">—</strong><span id="status-updated" class="status-note"></span></div>
       </div>
     </section>
-    <section aria-labelledby="news-title">
+    <section class="news-section" aria-labelledby="news-title">
       <h2 id="news-title">新聞刊物</h2>
       <div class="toolbar">
         <label class="toggle" for="politics-toggle">
@@ -50,18 +39,45 @@
         </label>
         <span id="feed-status" class="muted" aria-live="polite">正在載入新聞資料…</span>
       </div>
-      <nav class="tabs" aria-label="選擇新聞刊期" role="tablist">
-        <button class="tab" type="button" role="tab" data-edition="live" aria-selected="true">即時</button>
-        <button class="tab" type="button" role="tab" data-edition="morning" aria-selected="false">早刊</button>
-        <button class="tab" type="button" role="tab" data-edition="noon" aria-selected="false">午刊</button>
-        <button class="tab" type="button" role="tab" data-edition="evening" aria-selected="false">晚刊</button>
-        <button class="tab" type="button" role="tab" data-edition="night" aria-selected="false">夜刊</button>
-        <button class="tab" type="button" role="tab" data-edition="daily" aria-selected="false">日刊</button>
-        <button class="tab" type="button" role="tab" data-edition="weekly" aria-selected="false">週刊</button>
-        <button class="tab" type="button" role="tab" data-edition="monthly" aria-selected="false">月刊</button>
-        <button class="tab" type="button" role="tab" data-edition="yearly" aria-selected="false">年刊</button>
+      <nav class="tabs primary-tabs" aria-label="新聞類型" role="tablist">
+        <button class="tab" type="button" role="tab" data-view="live" aria-selected="true">即時新聞</button>
+        <button class="tab" type="button" role="tab" data-view="periodical" aria-selected="false">時段整理</button>
       </nav>
+      <section id="periodical-panel" class="periodical-panel" aria-label="時段刊物" hidden>
+        <nav class="tabs slot-tabs" aria-label="選擇時段總結" role="tablist">
+          <button class="tab" type="button" role="tab" data-slot="morning" aria-selected="false">早刊</button>
+          <button class="tab" type="button" role="tab" data-slot="noon" aria-selected="false">午刊</button>
+          <button class="tab" type="button" role="tab" data-slot="evening" aria-selected="false">晚刊</button>
+          <button class="tab" type="button" role="tab" data-slot="night" aria-selected="false">夜刊</button>
+        </nav>
+        <section id="digest-summary" class="digest-summary" aria-live="polite" aria-label="時段懶人包"></section>
+      </section>
+      <details class="reader-tools" id="home-reader-tools">
+        <summary>閱讀字體與字級</summary>
+        <div class="reader-tool-controls">
+          <div class="segmented-control" role="group" aria-label="字體風格">
+            <button class="segment preference-button" type="button" data-pref="font" data-value="classic" aria-pressed="true">經典</button>
+            <button class="segment preference-button" type="button" data-pref="font" data-value="sans" aria-pressed="false">黑體</button>
+            <button class="segment preference-button" type="button" data-pref="font" data-value="serif" aria-pressed="false">明體</button>
+          </div>
+          <div class="segmented-control" role="group" aria-label="內文字級">
+            <button class="segment preference-button" type="button" data-pref="text-size" data-value="small" aria-label="小字 15 像素" aria-pressed="false">A−</button>
+            <button class="segment preference-button" type="button" data-pref="text-size" data-value="standard" aria-label="標準字 17 像素" aria-pressed="true">A</button>
+            <button class="segment preference-button" type="button" data-pref="text-size" data-value="large" aria-label="大字 19 像素" aria-pressed="false">A+</button>
+            <button class="segment preference-button" type="button" data-pref="text-size" data-value="xlarge" aria-label="特大字 21 像素" aria-pressed="false">A++</button>
+          </div>
+        </div>
+      </details>
       <div id="story-list" class="story-list" aria-live="polite"></div>
+      <details class="archive-group">
+        <summary>較長週期歸檔：日刊・週刊・月刊・年刊</summary>
+        <nav class="tabs archive-tabs" aria-label="長週期刊物" role="tablist">
+          <button class="tab" type="button" role="tab" data-archive="daily" aria-selected="false">日刊</button>
+          <button class="tab" type="button" role="tab" data-archive="weekly" aria-selected="false">週刊</button>
+          <button class="tab" type="button" role="tab" data-archive="monthly" aria-selected="false">月刊</button>
+          <button class="tab" type="button" role="tab" data-archive="yearly" aria-selected="false">年刊</button>
+        </nav>
+      </details>
     </section>
     <section class="chart-wrap" aria-labelledby="chart-title">
       <h2 id="chart-title">本刊來源時間分布</h2>
