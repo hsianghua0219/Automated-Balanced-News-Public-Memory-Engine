@@ -9,16 +9,15 @@
   <script src="./app.js" defer></script>
 </head>
 <body>
-  <section class="reader-preferences" aria-label="閱讀偏好設定">
-    <span class="reader-label">顯示</span>
-    <div class="segmented-control" role="group" aria-label="色彩主題">
-      <button class="segment preference-button" type="button" data-pref="theme" data-value="light" aria-label="暖紙白模式" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#icon-sun"/></svg>明亮</button>
-      <button class="segment preference-button" type="button" data-pref="theme" data-value="dark" aria-label="深夜模式" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#icon-moon"/></svg>深夜</button>
-    </div>
-  </section>
   <header class="masthead">
     <div><a href="./index.html" aria-label="公共記憶新聞室首頁"><span class="kicker">PUBLIC MEMORY / TAIWAN</span><h1>公共記憶新聞室</h1></a></div>
-    <a class="pill-button" href="./politician.html"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#icon-timeline"/></svg>政治人物檔案</a>
+    <div class="masthead-actions">
+      <div class="theme-switch" role="group" aria-label="色彩主題">
+        <button class="theme-button preference-button" type="button" data-pref="theme" data-value="light" aria-label="切換明亮主題" title="明亮主題" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#icon-sun"/></svg></button>
+        <button class="theme-button preference-button" type="button" data-pref="theme" data-value="dark" aria-label="切換深色主題" title="深色主題" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#icon-moon"/></svg></button>
+      </div>
+      <a class="pill-button" href="./politician.html"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#icon-timeline"/></svg>政治人物檔案</a>
+    </div>
   </header>
   <main>
     <section aria-labelledby="status-title">
@@ -39,19 +38,24 @@
         </label>
         <span id="feed-status" class="muted" aria-live="polite">正在載入新聞資料…</span>
       </div>
-      <nav class="tabs primary-tabs" aria-label="新聞類型" role="tablist">
-        <button class="tab" type="button" role="tab" data-view="live" aria-selected="true">即時新聞</button>
-        <button class="tab" type="button" role="tab" data-view="periodical" aria-selected="false">時段整理</button>
+      <nav class="news-nav" aria-label="新聞分類">
+        <button class="news-nav-link" type="button" data-view="live" aria-current="page">即時新聞</button>
+        <button class="news-nav-link" type="button" data-view="today" aria-current="false">本日重點</button>
+        <button class="news-nav-link" type="button" data-view="history" aria-current="false">歷史新聞</button>
       </nav>
-      <section id="periodical-panel" class="periodical-panel" aria-label="時段刊物" hidden>
-        <nav class="tabs slot-tabs" aria-label="選擇時段總結" role="tablist">
-          <button class="tab" type="button" role="tab" data-slot="morning" aria-selected="false">早刊</button>
-          <button class="tab" type="button" role="tab" data-slot="noon" aria-selected="false">午刊</button>
-          <button class="tab" type="button" role="tab" data-slot="evening" aria-selected="false">晚刊</button>
-          <button class="tab" type="button" role="tab" data-slot="night" aria-selected="false">夜刊</button>
-        </nav>
-        <section id="digest-summary" class="digest-summary" aria-live="polite" aria-label="時段懶人包"></section>
-      </section>
+      <nav id="slot-nav" class="text-nav" aria-label="本日時段刊物" hidden>
+        <button class="text-nav-link" type="button" data-slot="morning" aria-current="false">早刊</button><span aria-hidden="true">｜</span>
+        <button class="text-nav-link" type="button" data-slot="noon" aria-current="false">午刊</button><span aria-hidden="true">｜</span>
+        <button class="text-nav-link" type="button" data-slot="evening" aria-current="false">晚刊</button><span aria-hidden="true">｜</span>
+        <button class="text-nav-link" type="button" data-slot="night" aria-current="false">夜刊</button>
+      </nav>
+      <nav id="history-nav" class="text-nav" aria-label="歷史新聞刊期" hidden>
+        <button class="text-nav-link" type="button" data-archive="daily" aria-current="false">日刊</button><span aria-hidden="true">｜</span>
+        <button class="text-nav-link" type="button" data-archive="weekly" aria-current="false">週刊</button><span aria-hidden="true">｜</span>
+        <button class="text-nav-link" type="button" data-archive="monthly" aria-current="false">月刊</button><span aria-hidden="true">｜</span>
+        <button class="text-nav-link" type="button" data-archive="yearly" aria-current="false">年刊</button>
+      </nav>
+      <section id="digest-summary" class="digest-summary" aria-live="polite" aria-label="本日時段重點摘要" hidden></section>
       <details class="reader-tools" id="home-reader-tools">
         <summary>閱讀字體與字級</summary>
         <div class="reader-tool-controls">
@@ -69,15 +73,6 @@
         </div>
       </details>
       <div id="story-list" class="story-list" aria-live="polite"></div>
-      <details class="archive-group">
-        <summary>較長週期歸檔：日刊・週刊・月刊・年刊</summary>
-        <nav class="tabs archive-tabs" aria-label="長週期刊物" role="tablist">
-          <button class="tab" type="button" role="tab" data-archive="daily" aria-selected="false">日刊</button>
-          <button class="tab" type="button" role="tab" data-archive="weekly" aria-selected="false">週刊</button>
-          <button class="tab" type="button" role="tab" data-archive="monthly" aria-selected="false">月刊</button>
-          <button class="tab" type="button" role="tab" data-archive="yearly" aria-selected="false">年刊</button>
-        </nav>
-      </details>
     </section>
     <section class="chart-wrap" aria-labelledby="chart-title">
       <h2 id="chart-title">本刊來源時間分布</h2>

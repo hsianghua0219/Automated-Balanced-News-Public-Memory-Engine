@@ -1,13 +1,32 @@
 (() => {
   'use strict';
   const $ = (selector, root=document) => root.querySelector(selector);
-  const state = { view: 'live', slot: null, archive: null, live: [], items: [], hidePolitics: false };
+  const state = { view: 'live', slot: null, live: [], items: [], hidePolitics: false, summary: null };
+  let loadSequence = 0;
   const PREF_KEY = 'public-memory-reader-preferences';
   const defaults = { theme: 'light', font: 'classic', 'text-size': 'standard' };
   const allowed = { theme: ['light','dark'], font: ['classic','sans','serif'], 'text-size': ['small','standard','large','xlarge'] };
 
   const injectedStyle = document.createElement('style');
-  injectedStyle.textContent = `.reader-preferences{display:flex;justify-content:flex-end;align-items:center;gap:.45rem;margin:0 0 .65rem;font:.78rem/1.3 var(--font-sans);color:var(--muted)}.reader-preferences .segmented-control{margin:0}.reader-tools{width:max-content;max-width:100%;margin:.5rem 0 1rem;color:var(--muted);font:.8rem/1.4 var(--font-sans)}.reader-tools summary{display:inline-flex;align-items:center;min-height:36px;padding:.3rem .8rem;border:1px solid var(--line);border-radius:999px;background:var(--surface);cursor:pointer}.reader-tool-controls{display:flex;flex-wrap:wrap;gap:.3rem .6rem;padding:.3rem 0}.reader-tool-controls .segmented-control{margin:.25rem 0}.reader-tools .segment{min-height:36px;padding:.35rem .7rem}.primary-tabs{margin-top:.35rem}.periodical-panel{margin:.1rem 0 1rem}.slot-tabs{margin:.45rem 0}.digest-summary{padding:1rem 1.15rem;border:1px solid var(--line);border-left:4px solid var(--fact-edge);border-radius:var(--radius-sm);background:var(--summary)}.digest-summary h3{margin:.1rem 0 .35rem}.digest-summary p{margin:.25rem 0}.digest-summary ol{margin:.5rem 0 0;padding-left:1.35rem}.archive-group{margin:1rem 0;color:var(--muted);font:.84rem/1.5 var(--font-sans)}.archive-group>summary{cursor:pointer}.archive-group .tabs{margin:.5rem 0}.news-section [hidden]{display:none!important}.article-reader-tools{margin:.5rem 0 1rem}`;
+  injectedStyle.textContent = `
+    .masthead-actions{display:flex;align-items:center;gap:.65rem}.masthead-actions .pill-button{min-height:38px;padding:.4rem .75rem;font-size:.82rem}
+    .theme-switch{display:inline-flex;align-items:center;gap:.12rem;padding:.13rem;border:1px solid var(--line);border-radius:999px;background:var(--canvas)}
+    .theme-button{display:grid;place-items:center;width:30px;height:30px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--muted);cursor:pointer}
+    .theme-button .icon{width:15px;height:15px}.theme-button[aria-pressed="true"]{background:var(--surface-raised);color:var(--ink);box-shadow:var(--shadow-sm)}
+    .news-nav{display:flex;align-items:center;gap:clamp(.8rem,2.4vw,1.5rem);margin:.35rem 0 0;border-bottom:1px solid var(--line)}
+    .news-nav-link,.text-nav-link{padding:.35rem 0;border:0;background:transparent;color:var(--muted);font:600 .94rem/1.5 var(--font-sans);cursor:pointer;white-space:nowrap}
+    .news-nav-link[aria-current="page"]{color:var(--accent-strong);font-weight:800;box-shadow:inset 0 -2px var(--accent)}
+    .text-nav{display:flex;align-items:center;gap:.42rem;margin:.25rem 0 .65rem;color:var(--line-strong);font:.82rem/1.5 var(--font-sans)}
+    .text-nav-link{padding:.1rem 0;font-size:.84rem;font-weight:500}.text-nav-link[aria-current="true"]{color:var(--accent-strong);font-weight:800;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.25rem}
+    .news-nav-link:hover,.text-nav-link:hover{color:var(--link)}.news-nav button:focus-visible,.text-nav button:focus-visible{outline-offset:2px}
+    .reader-tools{width:max-content;max-width:100%;margin:.45rem 0 .8rem;color:var(--muted);font:.8rem/1.4 var(--font-sans)}
+    .reader-tools summary{display:inline-flex;align-items:center;min-height:32px;padding:.2rem .65rem;border:1px solid var(--line);border-radius:999px;background:var(--surface);cursor:pointer}
+    .reader-tool-controls{display:flex;flex-wrap:wrap;gap:.3rem .6rem;padding:.3rem 0}.reader-tool-controls .segmented-control{margin:.25rem 0}.reader-tools .segment{min-height:36px;padding:.35rem .7rem}
+    .digest-summary{margin:.25rem 0 .8rem;padding:.7rem 1rem;border-left:3px solid var(--fact-edge);border-radius:0 var(--radius-sm) var(--radius-sm) 0;background:var(--summary)}
+    .digest-summary h3{margin:.05rem 0 .25rem;font-size:1rem}.digest-summary p{margin:.15rem 0 .4rem}.digest-summary ol{margin:.3rem 0 0;padding-left:1.35rem}.digest-summary li{margin:.15rem 0}
+    .news-section [hidden]{display:none!important}.article-reader-tools{margin:.5rem 0 1rem}
+    @media(max-width:42rem){.masthead-actions{gap:.35rem}.masthead-actions .pill-button{min-height:34px;padding:.3rem .55rem;font-size:.74rem}.theme-button{width:28px;height:28px}.news-nav{gap:.85rem}.news-nav-link{font-size:.88rem}}
+  `;
   document.head.append(injectedStyle);
 
   const readPreferences = () => {
@@ -28,20 +47,16 @@
   });
   window.addEventListener('storage', event => { if (event.key === PREF_KEY) { preferences = readPreferences(); applyPreferences(preferences); } });
 
-  // On article pages, keep typography tools after the title/summary and immediately before prose.
   function placeArticleTools() {
     const root = $('#article-root'), prefs = $('.reader-preferences');
     if (!root || !prefs || !root.querySelector('h1')) return;
     const groups = [...prefs.querySelectorAll('[data-pref="font"]')].map(button => button.closest('.segmented-control')).filter(Boolean);
     const size = prefs.querySelector('[data-pref="text-size"]')?.closest('.segmented-control');
-    const unique = [...new Set([...groups, size].filter(Boolean))];
-    if (!unique.length) return;
+    const unique = [...new Set([...groups, size].filter(Boolean))]; if (!unique.length) return;
     let details = $('.article-reader-tools', root);
-    if (!details) { details=document.createElement('details');details.className='reader-tools article-reader-tools';const summary=document.createElement('summary');summary.textContent='閱讀字體與字級';details.append(summary,document.createElement('div'));details.lastChild.className='reader-tool-controls'; }
-    const controls=$('.reader-tool-controls',details);
-    unique.forEach(group=>{if(group.parentElement!==controls)controls.append(group);});
-    const anchor=root.querySelector('.summary-box')||root.querySelector('h1');
-    if(anchor.nextElementSibling!==details)anchor.after(details);
+    if (!details) { details=document.createElement('details');details.className='reader-tools article-reader-tools';const summary=document.createElement('summary');summary.textContent='閱讀字體與字級';const controls=document.createElement('div');controls.className='reader-tool-controls';details.append(summary,controls); }
+    const controls=$('.reader-tool-controls',details);unique.forEach(group=>{if(group.parentElement!==controls)controls.append(group);});
+    const anchor=root.querySelector('.summary-box')||root.querySelector('h1');if(anchor.nextElementSibling!==details)anchor.after(details);
   }
   const articleRoot=$('#article-root');
   if(articleRoot){new MutationObserver(placeArticleTools).observe(articleRoot,{childList:true,subtree:true});placeArticleTools();}
@@ -78,18 +93,23 @@
     if(Array.isArray(item.sources)&&item.sources.length){const sources=document.createElement('p');sources.className='meta-row';sources.append(document.createTextNode('來源：'));item.sources.slice(0,5).forEach((source,index)=>{if(index)sources.append(document.createTextNode('・'));const anchor=createSourceLink(source);sources.append(anchor||document.createTextNode(String(source?.publisher||'來源')));});article.append(sources);}
     return article;
   }
-  function render() {
-    const container=$('#story-list');container.replaceChildren();const items=state.items.filter(item=>!(state.hidePolitics&&isPurePolitical(item)));
-    if(!items.length){const empty=document.createElement('p');empty.className='empty';empty.textContent=state.view==='periodical'?'這個時段目前沒有已發布報導；仍可切換其他時段或查看即時新聞。':state.hidePolitics?'目前沒有符合篩選條件的新聞。':'目前沒有可顯示的新聞。';container.append(empty);}else items.forEach(item=>container.append(card(item)));
-    $('#feed-status').textContent=`${items.length} 則報導${state.hidePolitics?'（已隱藏純政治攻防）':''}`;drawChart(items);
-    if(state.view==='periodical')renderDigest(items);
+  function active(selector, attr, value, selectedValue) {
+    document.querySelectorAll(selector).forEach(button=>button.setAttribute(attr,String(button.dataset[value]===selectedValue)));
   }
+  const slotLabels={morning:'早刊',noon:'午刊',evening:'晚刊',night:'夜刊'};
   function renderDigest(items) {
     const panel=$('#digest-summary');if(!panel)return;panel.replaceChildren();
-    const labels={morning:'早刊',noon:'午刊',evening:'晚刊',night:'夜刊'},slot=state.slot||'night';
-    const heading=document.createElement('h3');heading.textContent=`${labels[slot]}懶人包｜重點摘要`;panel.append(heading);
-    const intro=document.createElement('p');intro.textContent=items.length?`本時段整理 ${items.length} 則已發布報導，以下列出優先閱讀重點。`:'本刊目前沒有可用的時段資料；以下改以即時新聞作為參考，不代表該時段已有刊物。';panel.append(intro);
-    if(items.length){const list=document.createElement('ol');items.slice(0,5).forEach(item=>{const li=document.createElement('li');const title=document.createElement('strong');title.textContent=escText(item.headline||item.title||'未命名報導');li.append(title);if(item.summary){li.append(document.createTextNode(' — '));const text=document.createElement('span');appendTextWithPeople(text,item.summary,item.people||item.entities);li.append(text);}list.append(li);});panel.append(list);}
+    const heading=document.createElement('h3');heading.textContent=`${slotLabels[state.slot]||'本日'}｜本日重點摘要`;panel.append(heading);
+    const summary=state.summary;
+    const intro=document.createElement('p');intro.textContent=summary?.item_count!=null?`本時段共 ${summary.item_count} 則報導，以下為重點懶人包。`:items.length?`本時段整理 ${items.length} 則已發布報導，以下列出優先閱讀重點。`:'這個時段目前沒有已發布報導；仍可切換其他時段或查看即時新聞。';panel.append(intro);
+    const highlights=Array.isArray(summary?.highlights)&&summary.highlights.length?summary.highlights:items.slice(0,5).map(item=>({headline:item.headline||item.title,summary:item.summary,event_id:item.event_id||item.id}));
+    if(highlights.length){const list=document.createElement('ol');highlights.slice(0,5).forEach(item=>{const li=document.createElement('li');const title=document.createElement('strong');title.textContent=escText(item.headline||'未命名報導');li.append(title);if(item.summary){li.append(document.createTextNode(' — '));const text=document.createElement('span');appendTextWithPeople(text,item.summary,item.people||item.entities);li.append(text);}list.append(li);});panel.append(list);}
+  }
+  function render() {
+    const container=$('#story-list');container.replaceChildren();const items=state.items.filter(item=>!(state.hidePolitics&&isPurePolitical(item)));
+    if(!items.length){const empty=document.createElement('p');empty.className='empty';empty.textContent=state.view==='today'?'這個時段目前沒有已發布報導；請試試其他時段。':state.view==='history'?'此歷史刊期目前沒有已發布報導。':state.hidePolitics?'目前沒有符合篩選條件的新聞。':'目前沒有可顯示的新聞。';container.append(empty);}else items.forEach(item=>container.append(card(item)));
+    $('#feed-status').textContent=`${items.length} 則報導${state.hidePolitics?'（已隱藏純政治攻防）':''}`;drawChart(items);
+    const digest=$('#digest-summary');digest.hidden=state.view!=='today';if(state.view==='today')renderDigest(items);
   }
   function drawChart(items) {
     const svg=$('#coverage-chart');while(svg.firstChild)svg.removeChild(svg.firstChild);const labels=['00–05','06–11','12–17','18–23'],counts=[0,0,0,0];
@@ -102,33 +122,30 @@
     const hour=Number(new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Taipei',hour:'2-digit',hourCycle:'h23'}).format(new Date()));
     if(hour>=6&&hour<12)return'morning';if(hour>=12&&hour<18)return'noon';if(hour>=18&&hour<23)return'evening';return'night';
   }
-  async function loadSlot(name) {
-    state.slot=name;document.querySelectorAll('[data-slot]').forEach(tab=>tab.setAttribute('aria-selected',String(tab.dataset.slot===name)));
-    try{const data=await json(`./data/editions/${name}.json`);state.items=Array.isArray(data.items)?data.items:[];}catch{state.items=[];}
-    // Explicit no-data fallback keeps the selected slot usable without pretending it is an edition.
-    if(!state.items.length)state.items=state.live;
+  async function loadEdition(name, view) {
+    const sequence=++loadSequence;state.view=view;state.items=[];state.summary=null;
+    if(view==='today'){state.slot=name;active('[data-slot]','aria-current','slot',name);}
+    else{active('[data-archive]','aria-current','archive',name);}
+    try{const data=await json(`./data/editions/${name}.json`);if(sequence!==loadSequence)return;state.items=Array.isArray(data.items)?data.items:[];state.summary=data.summary||null;}
+    catch{if(sequence!==loadSequence)return;state.items=[];state.summary=null;}
     render();
   }
-  async function loadArchive(name) {
-    state.archive=name;state.view='archive';document.querySelectorAll('[data-archive]').forEach(tab=>tab.setAttribute('aria-selected',String(tab.dataset.archive===name)));
-    document.querySelectorAll('[data-view]').forEach(tab=>tab.setAttribute('aria-selected','false'));$('#periodical-panel').hidden=true;
-    try{const data=await json(`./data/editions/${name}.json`);state.items=Array.isArray(data.items)?data.items:[];}catch{state.items=[];}render();
-  }
   function setView(view) {
-    state.view=view;state.archive=null;document.querySelectorAll('[data-view]').forEach(tab=>tab.setAttribute('aria-selected',String(tab.dataset.view===view)));
-    document.querySelectorAll('[data-archive]').forEach(tab=>tab.setAttribute('aria-selected','false'));
-    $('#periodical-panel').hidden=view!=='periodical';
-    if(view==='live'){state.items=state.live;render();}else loadSlot(state.slot||currentSlot());
+    state.view=view;active('[data-view]','aria-current','view',view);
+    $('#slot-nav').hidden=view!=='today';$('#history-nav').hidden=view!=='history';
+    if(view==='live'){++loadSequence;state.items=state.live;state.summary=null;render();return;}
+    if(view==='today'){loadEdition(state.slot||currentSlot(),'today');return;}
+    loadEdition('daily','history');
   }
   async function init() {
     const status=await Promise.allSettled([json('./data/system_status.json'),json('./data/quota.json')]),data=status[0].status==='fulfilled'?status[0].value:status[1].status==='fulfilled'?status[1].value:null;
     if(data)displayStatus(data);else{$('#quota-remaining').textContent='暫無資料';$('#storage-used').textContent='暫無資料';$('#system-mode').textContent='未知';}
-    try{const live=await json('./data/live.json');state.live=Array.isArray(live.items)?live.items:[];state.items=state.live;state.slot=currentSlot();document.querySelectorAll('[data-slot]').forEach(tab=>tab.setAttribute('aria-selected',String(tab.dataset.slot===state.slot)));render();}
+    try{const live=await json('./data/live.json');state.live=Array.isArray(live.items)?live.items:[];state.items=state.live;state.slot=currentSlot();active('[data-slot]','aria-current','slot',state.slot);render();}
     catch(error){$('#feed-status').textContent=`新聞資料暫不可用：${error.message}`;state.items=[];render();}
   }
-  document.querySelectorAll('[data-view]').forEach(tab=>tab.addEventListener('click',()=>setView(tab.dataset.view)));
-  document.querySelectorAll('[data-slot]').forEach(tab=>tab.addEventListener('click',()=>loadSlot(tab.dataset.slot)));
-  document.querySelectorAll('[data-archive]').forEach(tab=>tab.addEventListener('click',()=>loadArchive(tab.dataset.archive)));
+  document.querySelectorAll('[data-view]').forEach(button=>button.addEventListener('click',()=>setView(button.dataset.view)));
+  document.querySelectorAll('[data-slot]').forEach(button=>button.addEventListener('click',()=>loadEdition(button.dataset.slot,'today')));
+  document.querySelectorAll('[data-archive]').forEach(button=>button.addEventListener('click',()=>loadEdition(button.dataset.archive,'history')));
   const politics=$('#politics-toggle');if(politics)politics.addEventListener('change',()=>{state.hidePolitics=politics.checked;render();});
   init();
 })();
