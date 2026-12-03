@@ -1,4 +1,4 @@
-# 📰 Automated Balanced News & Public Memory Engine
+# 【還只是雛形！功能不完整】📰 Automated Balanced News & Public Memory Engine
 ### 自動化去人化平衡新聞與公共記憶系統
 
 <p>
