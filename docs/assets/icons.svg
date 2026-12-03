@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+  <symbol id="icon-gavel" viewBox="0 0 24 24">
+    <path d="m14.5 6.5 3 3M5 21l8.5-8.5M3 19l2 2m4-4 2 2M8 3l3-3 8 8-3 3zM14 13l-3 3" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"/>
+    <path d="M2 22h12" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8"/>
+  </symbol>
+  <symbol id="icon-alert" viewBox="0 0 24 24">
+    <path d="M12 3 2.8 20h18.4L12 3Z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8"/>
+    <path d="M12 9v5m0 3h.01" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2"/>
+  </symbol>
+  <symbol id="icon-virus" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="6.2" fill="none" stroke="currentColor" stroke-width="1.8"/>
+    <path d="M12 2v3.8M12 18.2V22M2 12h3.8m12.4 0H22M4.93 4.93l2.7 2.7m8.74 8.74 2.7 2.7m0-14.14-2.7 2.7m-8.74 8.74-2.7 2.7" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8"/>
+    <circle cx="9.5" cy="10" r=".8" fill="currentColor"/><circle cx="14.7" cy="13.8" r=".8" fill="currentColor"/><circle cx="13.8" cy="8.7" r=".7" fill="currentColor"/>
+  </symbol>
+  <symbol id="icon-heart-hand" viewBox="0 0 24 24">
+    <path d="M20.2 5.8a4.5 4.5 0 0 0-6.4 0L12 7.6l-1.8-1.8a4.5 4.5 0 0 0-6.4 6.4l1.5 1.5L12 20l6.7-6.3 1.5-1.5a4.5 4.5 0 0 0 0-6.4Z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.7"/>
+    <path d="M3 17h4l2 2h5.5a2 2 0 0 0 2-2v-.5h-5l-1.2-1.1H8.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"/>
+  </symbol>
+  <symbol id="icon-chart" viewBox="0 0 24 24">
+    <path d="M3 3v18h18" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"/>
+    <path d="m6 15 4-4 3 2 6-7" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"/>
+    <path d="M16 6h3v3" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"/>
+  </symbol>
+  <symbol id="icon-quote" viewBox="0 0 24 24">
+    <path d="M10.5 11H5.2A1.2 1.2 0 0 1 4 9.8V5.2A1.2 1.2 0 0 1 5.2 4h4.6A1.2 1.2 0 0 1 11 5.2v6.3c0 4.2-2 7.1-6 8.5m15.5-9h-5.3A1.2 1.2 0 0 1 14 9.8V5.2A1.2 1.2 0 0 1 15.2 4h4.6A1.2 1.2 0 0 1 21 5.2v6.3c0 4.2-2 7.1-6 8.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"/>
+  </symbol>
+  <symbol id="icon-verify" viewBox="0 0 24 24">
+    <path d="M12 2.8 14.5 4l2.8-.1 1.2 2.5 2.3 1.6-.7 2.7.7 2.7-2.3 1.6-1.2 2.5-2.8-.1-2.5 1.2-2.5-1.2-2.8.1-1.2-2.5-2.3-1.6.7-2.7-.7-2.7 2.3-1.6 1.2-2.5 2.8.1L12 2.8Z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.6"/>
+    <path d="m8.5 12.2 2.2 2.2 4.8-5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9"/>
+  </symbol>
+</svg>
