@@ -1,136 +1,71 @@
 <!doctype html>
 <html lang="zh-Hant">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="新聞來源時間軸、平衡報導、查證與後續追蹤。">
   <title>報導詳情｜公共記憶新聞室</title>
-  <link rel="stylesheet" href="./assets/style.css">
-  <style>
-    .topline { display:flex; justify-content:space-between; gap:1rem; border-bottom:3px double var(--ink); padding-bottom:.8rem; }
-    .article-layout { display:grid; grid-template-columns:minmax(0, 2fr) minmax(15rem, 1fr); gap:2rem; }
-    .rail { border-left:1px solid var(--line); padding-left:1.2rem; }
-    .timeline { list-style:none; padding:0; border-left:2px solid #c5d0d4; }
-    .timeline li { position:relative; margin:0 0 1.1rem; padding:0 0 0 1rem; }
-    .timeline li::before { content:""; position:absolute; left:-.38rem; top:.6rem; width:.6rem; height:.6rem; border-radius:50%; background:#376f8c; }
-    .claim-row { padding:.85rem 1rem; margin:.75rem 0; border-left:4px solid #3379a3; background:#f4f9fc; }
-    .claim-row.side-b { border-color:#c65a1d; background:#fff8f2; }
-    .warning { padding:1rem; border:1px solid #c39128; background:#fff9e7; }
-    .care { display:grid; grid-template-columns:repeat(auto-fit,minmax(12rem,1fr)); gap:.7rem; }
-    .care .card { background:#f6faf8; }
-    .verification-item { padding:.7rem 0; border-bottom:1px solid var(--line); }
-    .verification-item.is-collapsed { opacity:.42; }
-    .target-highlight { outline:3px solid #e4b900; background:#fff4bb !important; scroll-margin-top:1rem; }
-    .meter { height:.65rem; background:#e9edef; border-radius:99px; overflow:hidden; }
-    .meter > span { display:block; height:100%; background:#327aa0; }
-    .evidence { list-style:none; padding:0; }
-    .evidence li { padding:.8rem 0; border-bottom:1px solid var(--line); }
-    .actions { display:flex; flex-wrap:wrap; gap:.5rem; }
-    button { padding:.55rem .85rem; border:1px solid #788991; border-radius:.3rem; background:white; font:inherit; cursor:pointer; }
-    .privacy-lock { padding:1rem; border:2px solid #8a4c4c; background:#fff5f4; }
-    @media(max-width:50rem){.article-layout{grid-template-columns:1fr}.rail{border-left:0;padding:0}}
-  </style>
+  <link rel="stylesheet" href="./assets/style.css"><script src="./app.js" defer></script>
 </head>
 <body>
-<header class="topline"><a href="./index.html">公共記憶新聞室</a><a href="./politician.html">政治人物檔案</a></header>
-<main id="article-root" aria-live="polite"><p>正在載入報導…</p></main>
-<script>
-(() => {
-  'use strict';
-  const $ = (s, root=document) => root.querySelector(s);
-  const root = $('#article-root');
-  const id = new URLSearchParams(location.search).get('id') || '';
-  const text = v => String(v ?? '');
-  const safeUrl = raw => {
-    try { const u = new URL(String(raw), location.href); return u.protocol === 'https:' ? u.href : null; } catch { return null; }
-  };
-  async function get(url) { const r = await fetch(url, {cache:'no-store'}); if (!r.ok) throw new Error('HTTP '+r.status); return r.json(); }
-  function el(tag, content, cls) { const n=document.createElement(tag); if (content !== undefined) n.textContent=text(content); if (cls) n.className=cls; return n; }
-  function link(label, url) { const href=safeUrl(url); if (!href) return el('span', label); const a=el('a',label); a.href=href; a.target='_blank'; a.rel='noopener noreferrer'; return a; }
-  function showError(message) { root.replaceChildren(el('h1','報導資料暫不可用'),el('p',message),el('a','返回新聞首頁','')); const a=root.querySelector('a'); a.href='./index.html'; }
-  function build(story, whitelist) {
-    root.replaceChildren();
-    const title=el('h1',story.headline || '報導詳情'); root.append(el('div','報導溯源 / PUBLIC RECORD','kicker'),title);
-    const summary=el('div',undefined,'summary-box'); summary.append(el('span','段落核心摘要','summary-label'),el('p',story.summary || story.standfirst || '本報導尚無摘要。')); root.append(summary);
-    const layout=el('div',undefined,'article-layout'), main=el('div'), rail=el('aside',undefined,'rail'); layout.append(main,rail); root.append(layout);
-    main.append(el('h2','媒體時間軸溯源'));
-    const timeline=el('ol',undefined,'timeline');
-    (Array.isArray(story.timeline)?story.timeline:[]).forEach(item=>{
-      const li=el('li'); const heading=el('strong',`${item.published_at || item.time || '時間未載明'}｜${item.publisher || '來源未載明'}`); li.append(heading);
-      if (item.summary || item.key_point || item.quote) li.append(el('p',item.summary || item.key_point || item.quote));
-      if (item.url) { li.append(document.createTextNode(' '),link('查看來源',item.url)); }
-      timeline.append(li);
-    });
-    if (!timeline.children.length) timeline.append(el('li','目前沒有可顯示的媒體時間軸資料。'));
-    main.append(timeline);
-    main.append(el('h2','平衡報導與論點來源'));
-    (Array.isArray(story.verified_facts)?story.verified_facts:[]).forEach(f=>{ const p=el('p',typeof f==='string'?f:f.text,'highlight-fact'); main.append(p); });
-    (Array.isArray(story.claims_a)?story.claims_a:[]).forEach(c=>main.append(el('p',typeof c==='string'?c:c.text,'claim-row')));
-    (Array.isArray(story.claims_b)?story.claims_b:[]).forEach(c=>main.append(el('p',typeof c==='string'?c:c.text,'claim-row side-b')));
-    const warning=el('div',undefined,'warning'); warning.append(el('strong','單方說法／待回應狀態')); warning.append(el('p',story.unknowns?.length ? (Array.isArray(story.unknowns)?story.unknowns.join('；'):story.unknowns) : '資料欄位保留：目前無法由已提供來源確認完整回應，請勿推定任何一方承認或拒絕回應。')); main.append(warning);
-
-    main.append(el('h2','白名單第三方查證')); const checks=Array.isArray(story.corrections)?story.corrections:[];
-    if (!checks.length) main.append(el('p','目前沒有第三方查證標記。'));
-    checks.forEach((check,index)=>{
-      const section=el('section',undefined,'verification-item'); section.id=`claim-${index+1}`;
-      const p=el('p',check.claim || check.text || '查證主張'); p.id=`claim-text-${index+1}`; section.append(p);
-      const support=Number(check.support_count || check.agree || 0), oppose=Number(check.oppose_count || check.disagree || 0);
-      const official=check.high_weight_official === true || check.source_type === 'official_court';
-      const badge=el('button',`第三方查證｜贊成 ${support}・反對 ${oppose}${official?'｜官方高權重保護':''}`,'verification-badge'); badge.type='button'; badge.addEventListener('click',()=>{ p.scrollIntoView({behavior:'smooth',block:'center'}); p.classList.add('target-highlight'); window.setTimeout(()=>p.classList.remove('target-highlight'),2200); }); section.append(badge);
-      const evidence=Array.isArray(check.evidence)?check.evidence:[];
-      evidence.forEach(e=>{
-        const sourceUrl=safeUrl(e.url); let host=''; try {host=new URL(sourceUrl).hostname.toLowerCase();}catch{}
-        const isAllowed=sourceUrl && whitelist.includes(host);
-        section.append(document.createTextNode(' '));
-        section.append(isAllowed ? link(e.label || e.publisher || host,sourceUrl) : el('span',`${e.label || '佐證來源'}（來源不在目前白名單或網址無效）`));
+  <section class="reader-preferences" aria-label="閱讀偏好設定">
+    <span class="reader-label">閱讀設定</span>
+    <div class="segmented-control" role="group" aria-label="色彩主題"><button class="segment preference-button" type="button" data-pref="theme" data-value="light" aria-label="暖紙白模式" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#icon-sun"/></svg><span>明亮</span></button><button class="segment preference-button" type="button" data-pref="theme" data-value="dark" aria-label="深夜模式" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#icon-moon"/></svg><span>深夜</span></button></div>
+    <div class="segmented-control" role="group" aria-label="字體風格"><button class="segment preference-button" type="button" data-pref="font" data-value="classic" aria-pressed="true">經典</button><button class="segment preference-button" type="button" data-pref="font" data-value="sans" aria-pressed="false">黑體</button><button class="segment preference-button" type="button" data-pref="font" data-value="serif" aria-pressed="false">明體</button></div>
+    <div class="segmented-control" role="group" aria-label="內文字級"><button class="segment preference-button" type="button" data-pref="text-size" data-value="small" aria-label="小字 15 像素" aria-pressed="false">A−</button><button class="segment preference-button" type="button" data-pref="text-size" data-value="standard" aria-label="標準字 17 像素" aria-pressed="true">A</button><button class="segment preference-button" type="button" data-pref="text-size" data-value="large" aria-label="大字 19 像素" aria-pressed="false">A+</button><button class="segment preference-button" type="button" data-pref="text-size" data-value="xlarge" aria-label="特大字 21 像素" aria-pressed="false">A++</button></div>
+  </section>
+  <header class="topline"><a class="pill-button" href="./index.html"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#icon-back"/></svg>新聞首頁</a><a class="pill-button" href="./politician.html">政治人物檔案</a></header>
+  <main id="article-root" aria-live="polite"><p>正在載入報導…</p></main>
+  <script>
+  (() => {
+    'use strict';
+    const $=(s,r=document)=>r.querySelector(s), root=$('#article-root');
+    const id=new URLSearchParams(location.search).get('id')||'';
+    const text=v=>String(v??'');
+    const safeUrl=raw=>{try{const u=new URL(String(raw),location.href);return u.protocol==='https:'?u.href:null;}catch{return null;}};
+    async function get(url){const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}
+    function el(tag,value,cls){const n=document.createElement(tag);if(value!==undefined)n.textContent=text(value);if(cls)n.className=cls;return n;}
+    function icon(id){const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.classList.add('icon');svg.setAttribute('aria-hidden','true');const use=document.createElementNS('http://www.w3.org/2000/svg','use');use.setAttribute('href',`./assets/icons.svg#${id}`);svg.append(use);return svg;}
+    function pill(label,iconId,href){const a=el('a',undefined,'pill-button');if(href)a.href=href;a.append(icon(iconId),document.createTextNode(label));return a;}
+    function link(label,url){const href=safeUrl(url);if(!href)return el('span',label);const a=el('a',undefined,'pill-button');a.href=href;a.target='_blank';a.rel='noopener noreferrer';a.append(icon('icon-external-link'),document.createTextNode(text(label)));return a;}
+    function showError(message){const back=pill('返回新聞首頁','icon-back','./index.html');root.replaceChildren(el('h1','報導資料暫不可用'),el('p',message),back);}
+    function build(story,whitelist){
+      root.replaceChildren();root.append(el('div','報導溯源 / PUBLIC RECORD','kicker'),el('h1',story.headline||'報導詳情'));
+      const summary=el('div',undefined,'summary-box');summary.append(el('span','段落核心摘要','summary-label'),el('p',story.summary||story.standfirst||'本報導尚無摘要。'));root.append(summary);
+      const layout=el('div',undefined,'article-layout'),main=el('article'),rail=el('aside',undefined,'rail');layout.append(main,rail);root.append(layout);
+      main.append(el('h2','媒體時間軸溯源'));const timeline=el('ol',undefined,'timeline');
+      (Array.isArray(story.timeline)?story.timeline:[]).forEach(item=>{const li=el('li'),heading=el('strong',`${item.published_at||item.time||'時間未載明'}｜${item.publisher||'來源未載明'}`);li.append(heading);if(item.summary||item.key_point||item.quote)li.append(el('p',item.summary||item.key_point||item.quote));if(item.url)li.append(link('查看來源','icon-external-link',item.url));timeline.append(li);});
+      if(!timeline.children.length)timeline.append(el('li','目前沒有可顯示的媒體時間軸資料。'));main.append(timeline);
+      main.append(el('h2','平衡報導與論點來源'));
+      (Array.isArray(story.verified_facts)?story.verified_facts:[]).forEach(f=>main.append(el('p',typeof f==='string'?f:f.text,'highlight-fact')));
+      (Array.isArray(story.claims_a)?story.claims_a:[]).forEach(c=>main.append(el('p',typeof c==='string'?c:c.text,'claim-row')));
+      (Array.isArray(story.claims_b)?story.claims_b:[]).forEach(c=>main.append(el('p',typeof c==='string'?c:c.text,'claim-row side-b')));
+      const unknowns=Array.isArray(story.unknowns)?story.unknowns.join('；'):text(story.unknowns||'目前沒有可供呈現的待回應資訊。');const warning=el('div',undefined,'warning');warning.append(el('strong','單方說法／待回應狀態'),el('p',unknowns));main.append(warning);
+      main.append(el('h2','白名單第三方查證'));const checks=Array.isArray(story.corrections)?story.corrections:[];if(!checks.length)main.append(el('p','目前沒有第三方查證標記。'));
+      checks.forEach((check,index)=>{const section=el('section',undefined,'verification-item');section.id=`claim-${index+1}`;const p=el('p',check.claim||check.text||'查證主張');p.id=`claim-text-${index+1}`;section.append(p);
+        const support=Number(check.support_count||check.agree||0),oppose=Number(check.oppose_count||check.disagree||0),official=check.high_weight_official===true||check.source_type==='official_court';
+        const badge=el('button',undefined,'verification-badge');badge.type='button';badge.append(icon('icon-shield-check'),document.createTextNode(`查證｜贊成 ${support}・反對 ${oppose}${official?'｜官方來源':''}`));badge.addEventListener('click',()=>{p.scrollIntoView({behavior:'smooth',block:'center'});p.classList.add('target-highlight');setTimeout(()=>p.classList.remove('target-highlight'),2200);});section.append(badge);
+        (Array.isArray(check.evidence)?check.evidence:[]).forEach(e=>{const url=safeUrl(e.url);let host='';try{host=new URL(url).hostname.toLowerCase();}catch{}const allowed=url&&whitelist.includes(host);section.append(document.createTextNode(' '),allowed?link(e.label||e.publisher||host,'icon-external-link',url):el('span',`${e.label||'佐證來源'}（來源不在目前白名單或網址無效）`));});
+        if(oppose>support&&!official)section.classList.add('is-collapsed');section.append(el('small',oppose>support&&!official?' 反對多於贊成：摘要半隱藏；標籤可定位原文。':' 計數僅為此刊載資料，不代表事實裁決。','muted'));main.append(section);
       });
-      if (oppose > support && !official) section.classList.add('is-collapsed');
-      const count=el('small',oppose>support&&!official?' 反對多於贊成：摘要半隱藏；點標籤仍可定位原文。':' 計數僅為此刊載資料，不代表事實裁決。','muted'); section.append(count); main.append(section);
-    });
-
-    main.append(el('h2','跨時間追蹤')); const follow=Array.isArray(story.follow_ups)?story.follow_ups:[];
-    if (story.context_from_event_id) main.append(el('p',`本篇承接事件 ${story.context_from_event_id}；請回看前情及來源狀態。`));
-    follow.forEach(f=>{ const a=el('a',`${f.direction==='older'?'前情':'後續'}：${f.event_id}`); a.href=`./article.html?id=${encodeURIComponent(f.event_id)}`; main.append(a,document.createTextNode(' ')); });
-    if (!follow.length && !story.context_from_event_id) main.append(el('p','目前沒有已連結的跨時間追蹤標記。'));
-
-    main.append(el('h2','人文關懷與求助資訊')); const care=el('div',undefined,'care');
-    [['113 保護專線','家暴、性侵害及兒少保護等求助：113。'],['1925 安心專線','需要心理支持時可撥 1925；如有立即危險，請聯絡當地緊急服務。'],['救災指引','災害期間請依中央及地方主管機關發布的即時指引行動。']].forEach(([h,p])=>{const c=el('section',undefined,'card');c.append(el('strong',h),el('p',p));care.append(c);}); main.append(care);
-
-    rail.append(el('h2','來源清單'));
-    (Array.isArray(story.sources)?story.sources:[]).forEach(s=>{const p=el('p');p.append(link(s.publisher || s.name || '原始來源',s.url));rail.append(p);});
-    rail.append(el('h2','查證與答辯通道'));
-    const complaint=el('a','提交查證回報'); complaint.href='https://github.com/hsianghua0219/Automated-Balanced-News-Public-Memory-Engine/issues/new?template=report.yml'; complaint.target='_blank'; complaint.rel='noopener noreferrer'; rail.append(complaint);
-    const reply=el('p','當事人正式答辯通道：請由專責管道核驗後收錄。僅接受 config/whitelist_domains.json 白名單來源及法務部名錄核實之律師官網聲明。'); rail.append(reply);
-
-    const sensitive=story.victim_sensitive === true || (Array.isArray(story.sensitive_categories) && story.sensitive_categories.some(x=>['sexual_violence','bullying','minor','domestic_violence','性侵','霸凌','兒少','家暴'].includes(String(x).toLowerCase())));
-    const civic=el('section'); civic.append(el('h2','公民證據清單'));
-    if (sensitive) { civic.append(el('div','本篇涉及需保護之被害人案件；依保護規則不提供留言或投稿入口。','privacy-lock')); }
-    else {
-      const poll=story.opinion_spectrum || {};
-      const a=Math.max(0,Number(poll.support_percent)||0), b=Math.max(0,Number(poll.oppose_percent)||0), n=Math.max(0,Number(poll.sample_size)||0);
-      civic.append(el('p',`AI 民意立場百分比光譜（模型整理，非代表性民調）：贊成 ${a}%／反對 ${b}%｜樣本 ${n}`));
-      const bar=el('div',undefined,'meter'); bar.setAttribute('role','img'); bar.setAttribute('aria-label',`贊成 ${a}%，反對 ${b}%`); const fill=el('span'); fill.style.width=`${Math.max(0,Math.min(100,a))}%`; bar.append(fill); civic.append(bar);
-      const details=el('details'); details.append(el('summary','展開證據清單（無對話與互嗆功能）'));
-      const list=el('ul',undefined,'evidence'); (Array.isArray(story.evidence_list)?story.evidence_list:[]).forEach(item=>{const li=el('li');li.append(el('strong',item.claim || item.position || '立場主張'),el('p',item.evidence || item.summary || ''),el('small',`${item.position || '未分類'}｜${item.created_at || '時間未載明'}｜狀態：${item.status || '待來源核驗'}`,'muted'));if(item.url)li.append(document.createTextNode(' '),link('檢視來源',item.url));list.append(li);});
-      if (!list.children.length) list.append(el('li','尚無可供呈現的已提交證據。')); details.append(list); civic.append(details);
-      civic.append(el('p','此靜態頁面不接受自由對話或匿名互嗆；投稿線索須由系統核實來源後才可刊載。','muted'));
+      main.append(el('h2','跨時間追蹤'));const follow=Array.isArray(story.follow_ups)?story.follow_ups:[];if(story.context_from_event_id)main.append(el('p',`本篇承接事件 ${story.context_from_event_id}；請回看前情及來源狀態。`));
+      follow.forEach(f=>main.append(pill(`${f.direction==='older'?'前情':'後續'}：${f.event_id}`,'icon-timeline',`./article.html?id=${encodeURIComponent(f.event_id)}`)));if(!follow.length&&!story.context_from_event_id)main.append(el('p','目前沒有已連結的跨時間追蹤標記。'));
+      main.append(el('h2','人文關懷與求助資訊'));const care=el('div',undefined,'care');[['113 保護專線','家暴、性侵害及兒少保護等求助：113。'],['1925 安心專線','需要心理支持時可撥 1925；如有立即危險，請聯絡當地緊急服務。'],['救助資訊','請聯絡所在地的緊急服務或可信任的專業協助。']].forEach(([h,p])=>{const c=el('section',undefined,'card');c.append(el('strong',h),el('p',p));care.append(c);});main.append(care);
+      rail.append(el('h2','來源清單'));(Array.isArray(story.sources)?story.sources:[]).forEach(s=>rail.append(link(s.publisher||s.name||'原始來源','icon-external-link',s.url)));
+      rail.append(el('h2','查證與答辯通道'));const complaint=pill('提交查證回報','icon-shield-check','https://github.com/hsianghua0219/Automated-Balanced-News-Public-Memory-Engine/issues/new?template=report.yml');complaint.target='_blank';complaint.rel='noopener noreferrer';rail.append(complaint);
+      rail.append(el('p','當事人正式答辯通道：請由專責管道核驗後收錄。僅接受白名單來源及法務部名錄核實之律師官網聲明。','muted'));
+      const sensitive=story.victim_sensitive===true||(Array.isArray(story.sensitive_categories)&&story.sensitive_categories.some(x=>['sexual_violence','bullying','minor','domestic_violence','性暴力','霸凌','兒少','家暴'].includes(text(x).toLowerCase())));
+      const civic=el('section');civic.append(el('h2','公民證據清單'));
+      if(sensitive)civic.append(el('div','本篇涉及需保護之案件；依保護規則不提供留言或投稿入口。','privacy-lock'));
+      else{const poll=story.opinion_spectrum||{},a=Math.max(0,Number(poll.support_percent)||0),b=Math.max(0,Number(poll.oppose_percent)||0),n=Math.max(0,Number(poll.sample_size)||0);civic.append(el('p',`AI 民意立場百分比光譜（模型整理，非代表性民調）：贊成 ${a}%／反對 ${b}%｜樣本 ${n}`));const bar=el('div',undefined,'meter');bar.setAttribute('role','img');bar.setAttribute('aria-label',`贊成 ${a}%，反對 ${b}%`);const fill=el('span');fill.style.width=`${Math.max(0,Math.min(100,a))}%`;bar.append(fill);civic.append(bar);
+        const details=el('details'),summary=el('summary',undefined,'pill-button');summary.append(icon('icon-timeline'),document.createTextNode('展開證據清單'));details.append(summary);const list=el('ul',undefined,'evidence');(Array.isArray(story.evidence_list)?story.evidence_list:[]).forEach(item=>{const li=el('li');li.append(el('strong',item.claim||item.position||'證據主張'),el('p',item.evidence||item.summary||''),el('small',`${item.position||'立場未載明'}｜${item.created_at||'時間未載明'}｜${item.status||'待核實'}`,'muted'));if(item.url)li.append(link('查閱來源','icon-external-link',item.url));list.append(li);});if(!list.children.length)list.append(el('li','尚無可供呈現的已提交證據。'));details.append(list);civic.append(details);civic.append(el('p','此靜態頁面不接受自由對話或匿名互嗆；投稿線索須由系統核實來源後才可刊載。','muted'));}
+      root.append(civic);
     }
-    root.append(civic);
-  }
-  async function init() {
-    if (!id) { showError('缺少報導 ID。'); return; }
-    const whitelistData=await get('../config/whitelist_domains.json').catch(()=>({domains:[]}));
-    const whitelist=Array.isArray(whitelistData.domains)?whitelistData.domains.map(x=>String(x).toLowerCase()):[];
-    let story;
-    try { story=await get(`./data/articles/${encodeURIComponent(id)}.json`); }
-    catch {
-      try { const live=await get('./data/live.json'); story=(live.items||[]).find(x=>String(x.event_id||x.id)===id); if(!story) throw new Error('找不到此報導'); }
-      catch(e) { showError('找不到對應報導資料。'+e.message); return; }
+    async function init(){if(!id){showError('缺少報導 ID。');return;}const wd=await get('../config/whitelist_domains.json').catch(()=>({domains:[]})),whitelist=Array.isArray(wd.domains)?wd.domains.map(x=>text(x).toLowerCase()):[];let story;
+      try{story=await get(`./data/articles/${encodeURIComponent(id)}.json`);}catch{try{const live=await get('./data/live.json');story=(live.items||[]).find(x=>text(x.event_id||x.id)===id);if(!story)throw new Error('找不到此報導');}catch(e){showError(`找不到對應報導資料。${e.message}`);return;}}
+      build(story,whitelist);
     }
-    build(story,whitelist);
-  }
-  init().catch(e=>showError('載入失敗：'+e.message));
-})();
-</script>
+    init().catch(e=>showError(`載入失敗：${e.message}`));
+  })();
+  </script>
 </body>
 </html>

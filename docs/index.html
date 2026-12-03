@@ -7,65 +7,62 @@
   <title>公共記憶新聞室</title>
   <link rel="stylesheet" href="./assets/style.css">
   <script src="./app.js" defer></script>
-  <style>
-    .masthead { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding-bottom:1rem; border-bottom:3px double var(--ink); }
-    .masthead h1 { margin:.1em 0; font-size:clamp(1.7rem,4vw,2.7rem); }
-    .masthead a { text-decoration:none; }
-    .dashboard { display:grid; grid-template-columns:repeat(auto-fit,minmax(13rem,1fr)); gap:.8rem; margin:1.2rem 0; }
-    .metric { padding:1rem; border:1px solid var(--line); background:#f8faf9; }
-    .metric strong { display:block; font-size:1.35rem; }
-    .toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:.65rem; margin:1.5rem 0; }
-    button, select { min-height:2.7rem; padding:.45rem .8rem; border:1px solid #83919a; border-radius:.35rem; background:#fff; color:var(--ink); font:inherit; }
-    button[aria-pressed="true"], .tab[aria-selected="true"] { background:var(--accent); color:#fff; }
-    .tabs { display:flex; flex-wrap:wrap; gap:.4rem; margin:1rem 0; }
-    .tab { cursor:pointer; }
-    .story-list { display:grid; gap:1rem; }
-    .story-card { padding:1.1rem; border:1px solid var(--line); border-left:4px solid #9aabb4; background:white; }
-    .story-card h2 { margin:.25rem 0 .6rem; padding:0; border:0; font-size:1.35rem; }
-    .story-card p { margin:.3rem 0 .75rem; }
-    .meta-row { display:flex; flex-wrap:wrap; gap:.4rem 1rem; font: .85rem system-ui,sans-serif; color:var(--muted); }
-    .chart-wrap { margin:2rem 0; padding:1rem; border:1px solid var(--line); }
-    #coverage-chart { width:100%; height:auto; overflow:visible; }
-    .status-note { font-size:.82rem; }
-    .empty { padding:2rem 1rem; border:1px dashed #9aa8ad; color:var(--muted); }
-    @media(max-width:40rem){.masthead{align-items:flex-start; flex-direction:column}}
-  </style>
 </head>
 <body>
+  <section class="reader-preferences" aria-label="閱讀偏好設定">
+    <span class="reader-label">閱讀設定</span>
+    <div class="segmented-control" role="group" aria-label="色彩主題">
+      <button class="segment preference-button" type="button" data-pref="theme" data-value="light" aria-label="暖紙白模式" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#icon-sun"/></svg><span>明亮</span></button>
+      <button class="segment preference-button" type="button" data-pref="theme" data-value="dark" aria-label="深夜模式" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#icon-moon"/></svg><span>深夜</span></button>
+    </div>
+    <div class="segmented-control" role="group" aria-label="字體風格">
+      <button class="segment preference-button" type="button" data-pref="font" data-value="classic" aria-pressed="true">經典</button>
+      <button class="segment preference-button" type="button" data-pref="font" data-value="sans" aria-pressed="false">黑體</button>
+      <button class="segment preference-button" type="button" data-pref="font" data-value="serif" aria-pressed="false">明體</button>
+    </div>
+    <div class="segmented-control" role="group" aria-label="內文字級">
+      <button class="segment preference-button" type="button" data-pref="text-size" data-value="small" aria-label="小字 15 像素" aria-pressed="false">A−</button>
+      <button class="segment preference-button" type="button" data-pref="text-size" data-value="standard" aria-label="標準字 17 像素" aria-pressed="true">A</button>
+      <button class="segment preference-button" type="button" data-pref="text-size" data-value="large" aria-label="大字 19 像素" aria-pressed="false">A+</button>
+      <button class="segment preference-button" type="button" data-pref="text-size" data-value="xlarge" aria-label="特大字 21 像素" aria-pressed="false">A++</button>
+    </div>
+  </section>
   <header class="masthead">
     <div><a href="./index.html" aria-label="公共記憶新聞室首頁"><span class="kicker">PUBLIC MEMORY / TAIWAN</span><h1>公共記憶新聞室</h1></a></div>
-    <a href="./politician.html">政治人物檔案</a>
+    <a class="pill-button" href="./politician.html"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#icon-timeline"/></svg>政治人物檔案</a>
   </header>
   <main>
     <section aria-labelledby="status-title">
-      <h2 id="status-title">系統資源與免費額度</h2>
+      <h2 id="status-title">系統狀態</h2>
       <div class="dashboard" aria-live="polite">
-        <div class="metric"><span>今日 AI 額度剩餘</span><strong id="quota-remaining">讀取中…</strong><span id="quota-detail" class="status-note"></span></div>
+        <div class="metric"><span>今日 AI 額度</span><strong id="quota-remaining">讀取中…</strong><span id="quota-detail" class="status-note"></span></div>
         <div class="metric"><span>倉庫容量</span><strong id="storage-used">讀取中…</strong><span id="storage-detail" class="status-note"></span></div>
-        <div class="metric"><span>系統模式 / 更新時間</span><strong id="system-mode">—</strong><span id="status-updated" class="status-note"></span></div>
+        <div class="metric"><span>系統模式</span><strong id="system-mode">—</strong><span id="status-updated" class="status-note"></span></div>
       </div>
     </section>
-
     <section aria-labelledby="news-title">
       <h2 id="news-title">新聞刊物</h2>
       <div class="toolbar">
-        <button id="politics-toggle" type="button" aria-pressed="false">隱藏純政治攻防：關閉</button>
+        <label class="toggle" for="politics-toggle">
+          <svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#icon-filter"/></svg>
+          <input class="toggle-input" id="politics-toggle" type="checkbox" aria-label="隱藏純政治攻防">
+          <span class="toggle-track" aria-hidden="true"></span><span>隱藏政治攻防</span>
+        </label>
         <span id="feed-status" class="muted" aria-live="polite">正在載入新聞資料…</span>
       </div>
       <nav class="tabs" aria-label="選擇新聞刊期" role="tablist">
-        <button class="tab" type="button" data-edition="live" aria-selected="true">即時</button>
-        <button class="tab" type="button" data-edition="morning" aria-selected="false">早刊 06:00</button>
-        <button class="tab" type="button" data-edition="noon" aria-selected="false">午刊 12:00</button>
-        <button class="tab" type="button" data-edition="evening" aria-selected="false">晚刊 18:00</button>
-        <button class="tab" type="button" data-edition="night" aria-selected="false">夜刊 23:00</button>
-        <button class="tab" type="button" data-edition="daily" aria-selected="false">日刊</button>
-        <button class="tab" type="button" data-edition="weekly" aria-selected="false">週刊</button>
-        <button class="tab" type="button" data-edition="monthly" aria-selected="false">月刊</button>
-        <button class="tab" type="button" data-edition="yearly" aria-selected="false">年刊</button>
+        <button class="tab" type="button" role="tab" data-edition="live" aria-selected="true">即時</button>
+        <button class="tab" type="button" role="tab" data-edition="morning" aria-selected="false">早刊</button>
+        <button class="tab" type="button" role="tab" data-edition="noon" aria-selected="false">午刊</button>
+        <button class="tab" type="button" role="tab" data-edition="evening" aria-selected="false">晚刊</button>
+        <button class="tab" type="button" role="tab" data-edition="night" aria-selected="false">夜刊</button>
+        <button class="tab" type="button" role="tab" data-edition="daily" aria-selected="false">日刊</button>
+        <button class="tab" type="button" role="tab" data-edition="weekly" aria-selected="false">週刊</button>
+        <button class="tab" type="button" role="tab" data-edition="monthly" aria-selected="false">月刊</button>
+        <button class="tab" type="button" role="tab" data-edition="yearly" aria-selected="false">年刊</button>
       </nav>
       <div id="story-list" class="story-list" aria-live="polite"></div>
     </section>
-
     <section class="chart-wrap" aria-labelledby="chart-title">
       <h2 id="chart-title">本刊來源時間分布</h2>
       <p class="muted">依目前載入的文章時間戳整理；此圖描述資料分布，不代表報導真偽或重要性。</p>

@@ -1,65 +1,36 @@
 <!doctype html>
 <html lang="zh-Hant">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="依可追溯公開紀錄整理的政治人物與政務履歷。">
   <title>政治人物檔案｜公共記憶新聞室</title>
-  <link rel="stylesheet" href="./assets/style.css">
-  <style>
-    header { display:flex; justify-content:space-between; gap:1rem; border-bottom:3px double var(--ink); padding-bottom:.8rem; }
-    .record { padding:1rem 0; border-bottom:1px solid var(--line); }
-    .record h3 { margin:.2rem 0; }
-    .status { display:inline-block; padding:.1rem .5rem; border:1px solid #9aa7ad; border-radius:99px; font: .8rem system-ui,sans-serif; }
-    .notice { padding:1rem; background:#f6f7f5; border-left:4px solid #71838d; }
-  </style>
+  <link rel="stylesheet" href="./assets/style.css"><script src="./app.js" defer></script>
 </head>
 <body>
-<header><a href="./index.html">公共記憶新聞室</a><span class="kicker">PUBLIC RECORD PROFILE</span></header>
-<main id="profile" aria-live="polite"><p>正在載入公開檔案…</p></main>
-<script>
-(() => {
-  'use strict';
-  const root=document.querySelector('#profile');
-  const id=new URLSearchParams(location.search).get('id');
-  const node=(tag,value,cls)=>{const n=document.createElement(tag);if(value!==undefined)n.textContent=String(value??'');if(cls)n.className=cls;return n;};
-  function sourceLink(url,label) {
-    try { const u=new URL(String(url),location.href); if(u.protocol!=='https:') throw new Error(); const a=node('a',label||u.hostname);a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';return a; }
-    catch { return node('span',label||'來源網址未提供'); }
-  }
-  async function init(){
-    if(!id){root.replaceChildren(node('h1','政治人物檔案'),node('p','請從新聞內文的人物連結進入特定檔案。'));return;}
-    let person;
-    try {const response=await fetch(`./data/people/${encodeURIComponent(id)}.json`,{cache:'no-store'});if(!response.ok)throw new Error('檔案不存在');person=await response.json();}
-    catch(e){root.replaceChildren(node('h1','檔案尚未建立'),node('p','目前沒有此 ID 的已核實公開紀錄；不依姓名推斷或合併人物。'));return;}
-    root.replaceChildren();root.append(node('p','政治人物公開資料檔案','kicker'),node('h1',person.display_name||person.id));
-    root.append(node('p',`檔案 ID：${person.id}${person.jurisdiction?'｜管轄範圍：'+person.jurisdiction:''}`,'muted'));
-    const note=node('div','此頁只呈現資料檔中具來源、日期及程序狀態的公共紀錄。起訴不等於有罪；指控、調查、判決及確定判決必須區分。','notice');root.append(note);
-    root.append(node('h2','政務與公職履歷'));
-    const roles=Array.isArray(person.roles)?person.roles:[];
-    if(!roles.length)root.append(node('p','目前沒有可核實的政務履歷資料。'));
-    roles.forEach(role=>{const section=node('section',undefined,'record');section.append(node('h3',role.title||role.position||role.office||'公職紀錄'),node('p',`${role.start_date||role.start||'起始日未載明'} — ${role.end_date||role.end||'迄日未載明'}`));if(role.description)section.append(node('p',role.description));if(role.source_url)section.append(sourceLink(role.source_url,role.source_id?`來源：${role.source_id}`:'查看來源'));root.append(section);});
-    root.append(node('h2','公共紀錄與程序狀態'));
-    const records=Array.isArray(person.records)?person.records:[];
-    const labels={investigation_status:'司法調查狀態',indictment_status:'司法起訴紀錄',court_decision:'法院裁判',final_judgment:'確定判決',public_office:'政務／公職',policy_or_budget_record:'政策／預算紀錄',official_statement:'正式聲明',correction:'更正紀錄'};
-    if(!records.length)root.append(node('p','目前沒有可核實的涉毒爭議、酒駕紀錄、司法起訴／判決或其他公共紀錄。此處不以未經證實資訊填補空白。'));
-    records.forEach(record=>{
-      const section=node('section',undefined,'record');
-      const type=String(record.type||'public_record');
-      const title=record.label||record.title||labels[type]||'公共紀錄';
-      section.append(node('h3',title));
-      if(record.status) section.append(node('span',`程序狀態：${record.status}${record.status_as_of?'｜截至 '+record.status_as_of:''}`,'status'));
-      const detail=[record.date&&`紀錄日期：${record.date}`,record.description||record.summary,record.case_name&&`案件：${record.case_name}`,record.court&&`法院：${record.court}`].filter(Boolean).join('｜');
-      if(detail)section.append(node('p',detail));
-      if(type==='indictment_status'&&record.status==='indicted')section.append(node('p','起訴代表檢方提出指控，不等同法院認定有罪。','muted'));
-      if(record.source_url)section.append(sourceLink(record.source_url,record.source_id?`查閱來源：${record.source_id}`:'查閱原始來源'));
-      else section.append(node('p','來源連結未提供；此紀錄需補足來源後方可作為核實資料。','muted'));
-      root.append(section);
-    });
-    if(Array.isArray(person.aliases)&&person.aliases.length)root.append(node('p',`已核實別名：${person.aliases.join('、')}`,'muted'));
-  }
-  init();
-})();
-</script>
+  <section class="reader-preferences" aria-label="閱讀偏好設定">
+    <span class="reader-label">閱讀設定</span>
+    <div class="segmented-control" role="group" aria-label="色彩主題"><button class="segment preference-button" type="button" data-pref="theme" data-value="light" aria-label="暖紙白模式" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#icon-sun"/></svg><span>明亮</span></button><button class="segment preference-button" type="button" data-pref="theme" data-value="dark" aria-label="深夜模式" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#icon-moon"/></svg><span>深夜</span></button></div>
+    <div class="segmented-control" role="group" aria-label="字體風格"><button class="segment preference-button" type="button" data-pref="font" data-value="classic" aria-pressed="true">經典</button><button class="segment preference-button" type="button" data-pref="font" data-value="sans" aria-pressed="false">黑體</button><button class="segment preference-button" type="button" data-pref="font" data-value="serif" aria-pressed="false">明體</button></div>
+    <div class="segmented-control" role="group" aria-label="內文字級"><button class="segment preference-button" type="button" data-pref="text-size" data-value="small" aria-label="小字 15 像素" aria-pressed="false">A−</button><button class="segment preference-button" type="button" data-pref="text-size" data-value="standard" aria-label="標準字 17 像素" aria-pressed="true">A</button><button class="segment preference-button" type="button" data-pref="text-size" data-value="large" aria-label="大字 19 像素" aria-pressed="false">A+</button><button class="segment preference-button" type="button" data-pref="text-size" data-value="xlarge" aria-label="特大字 21 像素" aria-pressed="false">A++</button></div>
+  </section>
+  <header><a class="pill-button" href="./index.html"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#icon-back"/></svg>新聞首頁</a><span class="kicker">PUBLIC RECORD PROFILE</span></header>
+  <main id="profile" aria-live="polite"><p>正在載入公開檔案…</p></main>
+  <script>
+  (()=>{'use strict';const root=document.querySelector('#profile'),id=new URLSearchParams(location.search).get('id');
+    const node=(tag,value,cls)=>{const n=document.createElement(tag);if(value!==undefined)n.textContent=String(value??'');if(cls)n.className=cls;return n;};
+    function sourceLink(url,label){try{const u=new URL(String(url),location.href);if(u.protocol!=='https:')throw new Error();const a=node('a',undefined,'pill-button');a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.classList.add('icon');svg.setAttribute('aria-hidden','true');const use=document.createElementNS('http://www.w3.org/2000/svg','use');use.setAttribute('href','./assets/icons.svg#icon-external-link');svg.append(use);a.append(svg,document.createTextNode(label||u.hostname));return a;}catch{return node('span',label||'來源網址未提供');}}
+    async function init(){if(!id){root.replaceChildren(node('h1','政治人物檔案'),node('p','請從新聞內文的人物連結進入特定檔案。'));return;}let person;
+      try{const response=await fetch(`./data/people/${encodeURIComponent(id)}.json`,{cache:'no-store'});if(!response.ok)throw new Error('檔案不存在');person=await response.json();}
+      catch{root.replaceChildren(node('h1','檔案尚未建立'),node('p','目前沒有此 ID 的已核實公開紀錄；不依姓名推斷或合併人物。'));return;}
+      root.replaceChildren(node('p','政治人物公開資料檔案','kicker'),node('h1',person.display_name||person.id),node('p',`檔案 ID：${person.id}${person.jurisdiction?'｜管轄範圍：'+person.jurisdiction:''}`,'muted'));
+      root.append(node('div','此頁只呈現資料檔中具來源、日期及程序狀態的公共紀錄。起訴不等於有罪；指控、調查、判決及確定判決必須區分。','notice'),node('h2','政務與公職履歷'));
+      const roles=Array.isArray(person.roles)?person.roles:[];if(!roles.length)root.append(node('p','目前沒有可核實的政務履歷資料。'));
+      roles.forEach(role=>{const section=node('section',undefined,'record');section.append(node('h3',role.title||role.position||role.office||'公職紀錄'),node('p',`${role.start_date||role.start||'起始日期未載明'}${role.end_date||role.end?' 至 '+(role.end_date||role.end):' 至今'}${role.jurisdiction?'｜'+role.jurisdiction:''}`));if(role.source_url)section.append(sourceLink(role.source_url,'查閱原始來源'));root.append(section);});
+      root.append(node('h2','公共紀錄與程序狀態'));const labels={investigation_status:'司法調查狀態',indictment_status:'司法起訴紀錄',court_decision:'法院裁判',final_judgment:'確定判決',public_office:'政務／公職',police_record:'公共紀錄'};const records=Array.isArray(person.records)?person.records:[];
+      if(!records.length)root.append(node('p','目前沒有可核實的涉毒爭議、酒駕紀錄、司法起訴／判決或其他公共紀錄。此處不以未經證實資訊填補空白。'));
+      records.forEach(record=>{const section=node('section',undefined,'record'),type=String(record.type||'public_record'),title=record.label||record.title||labels[type]||'公共紀錄';section.append(node('h3',title));if(record.status)section.append(node('span',`程序狀態：${record.status}${record.status_as_of?'｜截至 '+record.status_as_of:''}`,'status'));const detail=[record.date&&`紀錄日期：${record.date}`,record.description||record.summary,record.case_name&&`案件：${record.case_name}`,record.court&&`法院：${record.court}`].filter(Boolean).join('｜');if(detail)section.append(node('p',detail));if(type==='indictment_status'&&record.status==='indicted')section.append(node('p','起訴代表檢方提出指控，不等同法院認定有罪。','muted'));section.append(record.source_url?sourceLink(record.source_url,record.source_id?`查閱來源：${record.source_id}`:'查閱原始來源'):node('p','來源連結未提供；此紀錄需補足來源後方可作為核實資料。','muted'));root.append(section);});
+      if(Array.isArray(person.aliases)&&person.aliases.length)root.append(node('p',`已核實別名：${person.aliases.join('、')}`,'muted'));
+    }init();})();
+  </script>
 </body>
 </html>
