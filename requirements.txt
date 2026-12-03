@@ -3,3 +3,5 @@ feedparser>=6.0,<7.0
 beautifulsoup4>=4.12,<5.0
 pillow>=10.0,<13.0
 requests>=2.31,<3.0
+googlenewsdecoder>=1.0,<2.0
+trafilatura>=1.12,<2.0
