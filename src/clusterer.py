@@ -1,4 +1,4 @@
-"""Deterministic local pre-clustering for RSS stories; no model/API calls."""
+"""Deterministic lightweight title/time/URL event index; no article bodies."""
 from __future__ import annotations
 
 import hashlib
@@ -26,107 +26,99 @@ def _timestamp(item: Mapping[str, Any]) -> datetime | None:
 
 
 def _normalize(text: str) -> str:
-    text = PUNCT_RE.sub(" ", str(text or "").casefold())
-    return SPACE_RE.sub(" ", text).strip()
+    return SPACE_RE.sub(" ", PUNCT_RE.sub(" ", str(text or "").casefold())).strip()
 
 
 def chinese_ngrams(text: str, n: int = 2) -> set[str]:
-    """Return character bigrams from compact CJK runs and token bigrams otherwise."""
     compact = _normalize(text).replace(" ", "")
-    cjk = re.findall(r"[\u3400-\u9fff]+", compact)
-    grams = {run[i:i+n] for run in cjk for i in range(max(0, len(run) - n + 1))}
+    cjk_runs = re.findall(r"[\u3400-\u9fff]+", compact)
+    grams = {run[i:i+n] for run in cjk_runs for i in range(max(0, len(run) - n + 1))}
     words = WORD_RE.findall(_normalize(text))
     grams.update(" ".join(words[i:i+2]) for i in range(max(0, len(words) - 1)))
     return grams
 
 
 def _similarity(left: Mapping[str, Any], right: Mapping[str, Any]) -> float:
-    lt = _normalize(str(left.get("title", "")))
-    rt = _normalize(str(right.get("title", "")))
-    title_seq = SequenceMatcher(None, lt, rt, autojunk=False).ratio() if lt and rt else 0.0
-    lgrams = chinese_ngrams(lt + " " + str(left.get("summary", "")))
-    rgrams = chinese_ngrams(rt + " " + str(right.get("summary", "")))
+    lt, rt = _normalize(str(left.get("title", ""))), _normalize(str(right.get("title", "")))
+    sequence = SequenceMatcher(None, lt, rt, autojunk=False).ratio() if lt and rt else 0.0
+    lgrams, rgrams = chinese_ngrams(lt), chinese_ngrams(rt)
     overlap = len(lgrams & rgrams) / max(1, len(lgrams | rgrams))
-    title_grams_l, title_grams_r = chinese_ngrams(lt), chinese_ngrams(rt)
-    title_overlap = len(title_grams_l & title_grams_r) / max(1, len(title_grams_l | title_grams_r))
-    return max(0.58 * title_seq + 0.42 * overlap, 0.72 * title_overlap + 0.28 * title_seq)
+    return 0.65 * sequence + 0.35 * overlap
 
 
 def _publisher(item: Mapping[str, Any]) -> str:
-    value = str(item.get("publisher_id") or item.get("publisher") or item.get("source_id") or "unknown").strip().casefold()
-    # Multiple category feeds from the same outlet count as one media organization.
-    normalized = re.sub(r"[\s_\-]*(政治|社會|社会|生活|產經|产经|國際|国际|要聞|要闻|資安|科技|新聞|新闻|快訊|快讯)$", "", value)
-    aliases = {
-        "中央社": "中央通訊社", "cna": "中央通訊社", "公視": "公視新聞網", "pts": "公視新聞網",
-        "自由時報": "自由時報", "ltn": "自由時報", "聯合新聞網": "聯合報", "udn": "聯合報",
-        "newtalk": "新頭殼", "新頭殼 newtalk": "新頭殼", "ithome": "ithome",
-    }
-    return aliases.get(normalized, normalized)
+    return str(item.get("publisher_id") or item.get("publisher") or item.get("source_id") or "unknown").strip().casefold()
 
 
 def _viral(items: list[Mapping[str, Any]], window_hours: int = 3, threshold: int = 5) -> tuple[bool, int]:
     dated = sorted((stamp, _publisher(item)) for item in items if (stamp := _timestamp(item)) is not None)
-    left = 0
     best = 0
     for right, (stamp, _) in enumerate(dated):
-        while left <= right and (stamp - dated[left][0]).total_seconds() > window_hours * 3600:
-            left += 1
-        count = len({publisher for _, publisher in dated[left:right+1] if publisher})
-        best = max(best, count)
-    # With missing timestamps, do not claim a time-bounded breakout.
+        left = right
+        while left > 0 and (stamp - dated[left - 1][0]).total_seconds() <= window_hours * 3600:
+            left -= 1
+        best = max(best, len({publisher for _, publisher in dated[left:right + 1] if publisher}))
     return best >= threshold, best
 
 
 def cluster_articles(items: Iterable[Mapping[str, Any]], *, threshold: float = 0.57, window_hours: int = 6) -> list[dict[str, Any]]:
-    """Greedily group similar RSS items within a bounded time span.
-
-    This is a candidate clustering heuristic, not evidence that reports are
-    independent or factually equivalent. Every original source is retained.
-    """
-    articles = [dict(item) for item in items if str(item.get("title") or "").strip()]
-    articles.sort(key=lambda item: (_timestamp(item) or datetime.min.replace(tzinfo=timezone.utc), str(item.get("id") or item.get("url") or "")), reverse=True)
-    bundles: list[list[dict[str, Any]]] = []
+    """Group RSS headlines and retain only compact timeline/source indexes."""
+    articles = []
+    for raw in items:
+        title = str(raw.get("title") or "").strip()
+        url = str(raw.get("url") or "").strip()
+        if not title or not url:
+            continue
+        # Explicitly discard RSS summary/content fields even if a caller provides them.
+        articles.append({key: raw.get(key, "") for key in (
+            "id", "title", "url", "published_at", "source_id", "publisher", "publisher_id", "source_kind"
+        )})
+    articles.sort(key=lambda item: (_timestamp(item) or datetime.min.replace(tzinfo=timezone.utc), str(item.get("url", ""))), reverse=True)
+    groups: list[list[dict[str, Any]]] = []
     max_span = window_hours * 3600
     for article in articles:
         article_time = _timestamp(article)
         best_index, best_score = None, 0.0
-        for index, group in enumerate(bundles):
-            dated = [_timestamp(member) for member in group]
-            dated = [value for value in dated if value]
-            if article_time and dated and min(abs((article_time - value).total_seconds()) for value in dated) > max_span:
+        for index, group in enumerate(groups):
+            dated = [stamp for member in group if (stamp := _timestamp(member)) is not None]
+            if article_time and dated and min(abs((article_time - stamp).total_seconds()) for stamp in dated) > max_span:
                 continue
-            score = max((_similarity(article, member) for member in group[:6]), default=0.0)
+            score = max((_similarity(article, member) for member in group[:8]), default=0.0)
             if score >= threshold and score > best_score:
                 best_index, best_score = index, score
         if best_index is None:
-            bundles.append([article])
+            groups.append([article])
         else:
-            bundles[best_index].append(article)
+            groups[best_index].append(article)
 
     result: list[dict[str, Any]] = []
-    for group in bundles:
-        urls = sorted(str(item.get("url") or item.get("id") or "") for item in group)
-        digest = hashlib.sha1("\n".join(urls).encode("utf-8")).hexdigest()[:16]
+    for group in groups:
+        urls = sorted(str(item.get("url") or "") for item in group)
+        event_id = "event-" + hashlib.sha1("\n".join(urls).encode("utf-8")).hexdigest()[:16]
         pubs = sorted({_publisher(item) for item in group if _publisher(item)})
         viral, count_3h = _viral(group)
-        kinds = {str(item.get("source_kind") or "") for item in group}
-        official = any(kind in OFFICIAL_KINDS for kind in kinds)
-        text = " ".join(f"{item.get('title', '')} {item.get('summary', '')}" for item in group)
-        urgent = any(term.casefold() in text.casefold() for term in URGENT_TERMS)
-        published_values = [_timestamp(item) for item in group]
-        published_values = [value for value in published_values if value]
+        times = [_timestamp(item) for item in group]
+        times = [stamp for stamp in times if stamp is not None]
+        sources = [{"publisher": str(item.get("publisher") or item.get("source_id") or "來源"),
+                    "title": str(item.get("title") or "")[:240], "url": str(item.get("url") or ""),
+                    "published_at": str(item.get("published_at") or ""),
+                    "source_id": str(item.get("id") or item.get("url") or "")}
+                   for item in group]
+        timeline = [{"published_at": source["published_at"], "title": source["title"],
+                     "url": source["url"], "publisher": source["publisher"]}
+                    for source in sorted(sources, key=lambda x: x["published_at"])]
+        text = " ".join(source["title"] for source in sources).casefold()
         result.append({
-            "id": f"event-{digest}", "event_id": f"event-{digest}",
-            "headline": str(group[0].get("title") or ""),
-            "title": str(group[0].get("title") or ""),
-            "summary": str(group[0].get("summary") or ""),
-            "published_at": min(published_values).isoformat() if published_values else "",
-            "articles": group,
-            "source_ids": [str(item.get("id") or item.get("url") or "") for item in group],
-            "sources": [{"publisher": item.get("publisher", "來源"), "url": item.get("url", ""), "published_at": item.get("published_at", ""), "source_id": item.get("id", "")} for item in group],
+            "id": event_id, "event_id": event_id,
+            "headline": str(group[0].get("title") or "")[:240],
+            "title": str(group[0].get("title") or "")[:240],
+            "published_at": min(times).isoformat() if times else "",
+            "timeline": timeline, "sources": sources,
+            "source_ids": [source["source_id"] for source in sources],
             "publisher_count": len(pubs), "publisher_ids": pubs,
             "is_viral_breakout": viral, "publishers_in_3h": count_3h,
-            "has_official_source": official, "is_urgent": urgent,
+            "has_official_source": any(str(item.get("source_kind") or "") in OFFICIAL_KINDS for item in group),
+            "is_urgent": any(term.casefold() in text for term in URGENT_TERMS),
         })
     return sorted(result, key=lambda bundle: (
         bool(bundle["is_viral_breakout"]), bool(bundle["is_urgent"]),
